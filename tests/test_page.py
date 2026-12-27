@@ -274,3 +274,50 @@ def test_it_fits_on_a_narrow_screen(dashboard, tmp_path):
 
 if os.environ.get("CI") and find_chrome() is None:
     raise RuntimeError("The automatic check must have Chrome, or these tests say nothing")
+
+
+@needs_chrome
+def test_a_hostile_page_on_another_port_gets_nothing(dashboard, tmp_path):
+    """Browsers send the session cookie to every port of this computer, so the cookie alone is not enough."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+    report = dashboard.data / "results" / "client.html"
+    report.write_text("CLIENT SECRET")
+
+    class Hostile(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(b"<title>hostile</title>")
+
+        def log_message(self, *_):
+            pass
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Hostile)
+    Thread(target=server.serve_forever, daemon=True).start()
+    attack = """(async () => {
+        const base = 'BASE', results = {};
+        const attempt = async (name, work) => { try { results[name] = await work(); } catch { results[name] = 'refused'; } };
+        await attempt('read', async () => (await fetch(base + '/api/reports', {credentials: 'include'})).text());
+        await attempt('report', async () => (await fetch(base + '/reports/client.html', {credentials: 'include'})).text());
+        await attempt('delete', async () => (await fetch(base + '/api/reports/client.html', {method: 'DELETE', credentials: 'include'})).status);
+        await attempt('settings', async () => (await fetch(base + '/api/settings', {method: 'POST', mode: 'no-cors', credentials: 'include',
+            body: '{"directory_rate": 99}'})).type);
+        await attempt('frame', () => new Promise(done => { const f = document.createElement('iframe'); f.src = base + '/';
+            f.onload = () => { try { done(f.contentDocument ? 'empty' : 'refused'); } catch { done('refused'); } }; document.body.append(f); }));
+        for (const path of ['/ws/scan', '/ws/ai']) await attempt(path, () => new Promise((done, fail) => {
+            const s = new WebSocket(base.replace('http', 'ws') + path); s.onmessage = m => done(m.data); s.onerror = fail; }));
+        return JSON.stringify(results);
+    })()""".replace("BASE", dashboard.base)
+
+    async def go(page):
+        await page.open(f"http://127.0.0.1:{server.server_port}/")
+        results = json.loads(await page.run(attack))
+        page.problems.clear()
+        return results
+    try:
+        results, _ = visit(dashboard, tmp_path, go)
+    finally:
+        server.shutdown()
+    assert {results[name] for name in ("read", "report", "delete", "/ws/scan", "/ws/ai")} == {"refused"}, results
+    assert report.exists() and dashboard.app.state.settings.directory_rate == 10
