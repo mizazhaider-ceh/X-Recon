@@ -103,14 +103,12 @@ flowchart LR
     A[Target] --> B{Do you have<br/>permission?}
     B -- No --> C[Nothing starts]
     B -- Yes --> D[Scan runner]
-    D --> E[Ports and services]
-    D --> F[Subdomains and DNS]
-    D --> G[Paths, emails, nmap]
-    E & F & G --> H[Live output]
-    E & F & G --> I[HTML reports on<br/>your computer]
+    D --> E[Your modules,<br/>one after another]
+    E --> F[Live output]
+    E --> G[HTML reports on<br/>your computer]
 ```
 
-Modules run one after another. Each has a time limit, and a module that fails is shown as failed, never as "nothing found".
+Each module has a time limit, and a module that fails is shown as failed, never as "nothing found".
 
 ## 🤖 AI assistant
 
