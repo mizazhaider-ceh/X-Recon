@@ -1,318 +1,260 @@
-# modules/dir_bruteforcer.py
-# v1.5: AsyncIO + aiohttp Version
-# High-speed web directory scanning.
+"""Find common web paths, at a speed the site can bear.
+
+Many sites answer "found" to everything, or send every unknown page to a login
+page. So the scan first asks for paths that cannot exist, and hides answers
+that look the same.
+"""
 
 import asyncio
-import html as _html
-import aiohttp
-from colorama import init, Fore, Style
-from tqdm.asyncio import tqdm
 import os
-import random
+import secrets
+from dataclasses import dataclass, field, replace
+from urllib.parse import quote, unquote, urlsplit
 
-# initialize colorama for colors
+import aiohttp
+from colorama import Fore, Style, init
+from tqdm.asyncio import tqdm
+from yarl import URL
+
+from modules import banners
+from modules.report import ROOT, Link, Section, Tag, save_report
+from modules.targets import Target, parse_target
+from modules.text import clean_text
+from modules.utils import run, user_agent
+
 init(autoreset=True)
 
-# get the project directory path to find our wordlist and save results
-PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WORDLIST_PATH = os.path.join(PROJECT_DIR, 'data', 'wordlists', 'common_directories.txt')
-RESULTS_DIR = os.path.join(PROJECT_DIR, 'data', 'results')
+WORDLIST = ROOT / "data" / "wordlists" / "common_directories.txt"
+DEFAULT_RATE = 10
+SPEEDS = {"1": 5, "2": 10, "3": 50}
+_CLOSED_DOORS = {401, 403, 405}       # the page is there, but not for you
+_MOST_AT_ONCE = 20
+_BODY_READ = 262_144
+_FAILURES_IN_A_ROW = 15
+_SLOW_DOWN_LIMIT = 3
+
+COMMON_PATHS = """
+admin administrator login wp-admin wp-login.php dashboard panel cpanel phpmyadmin api backup backups config uploads upload images img
+css js javascript assets static media files docs documents downloads robots.txt sitemap.xml .git/HEAD .env .htaccess wp-content
+wp-includes includes inc lib libs src source test tests dev development staging beta debug server-status server-info info.php
+phpinfo.php info temp tmp cache log logs error errors cgi-bin bin scripts script shell console terminal exec data database db sql
+mysql postgres mongodb user users member members account accounts profile register signup signin auth authenticate oauth api/v1 api/v2
+api/v3 rest graphql swagger docs/api admin.php login.php index.php config.php setup.php install installation setup readme readme.txt
+readme.md changelog license license.txt version version.txt .well-known/security.txt
+""".split()
+
+
+@dataclass(frozen=True)
+class Page:
+    path: str
+    status: int
+    size: int | None     # length of the text, without the path itself
+    location: str = ""
+
+    def looks_like(self, fake: "Page") -> bool:
+        """Whether this is the same answer as for a path that cannot exist."""
+        if self.status != fake.status:
+            return False
+        if self.location or fake.location:
+            return self._place() == fake._place()
+        if self.size is None or fake.size is None:
+            return self.size == fake.size
+        return abs(self.size - fake.size) <= max(20, fake.size // 100)
+
+    def _place(self) -> str:
+        return unquote(self.location).replace(self.path, "*").rstrip("/")
+
+
+@dataclass
+class ScanResult:
+    found: list[Page] = field(default_factory=list)
+    hidden: int = 0
+    stopped: str = ""     # why the scan ended early
+
+
+class Pace:
+    """Spread requests evenly over time."""
+
+    def __init__(self, rate: float):
+        self._gap = 1 / rate
+        self._next = 0.0
+
+    async def turn(self) -> None:
+        now = asyncio.get_running_loop().time()
+        self._next = max(now, self._next + self._gap)
+        await asyncio.sleep(self._next - now)
+
 
 def load_wordlist():
-    """Load directory paths from wordlist file."""
-    paths = []
-    if os.path.exists(WORDLIST_PATH):
-        try:
-            with open(WORDLIST_PATH, 'r', encoding='utf-8', errors='ignore') as f:
-                paths = [line.strip() for line in f if line.strip() and not line.startswith('#')]
-            print(f"{Fore.GREEN}[+] Loaded {len(paths)} paths from wordlist.{Style.RESET_ALL}")
-        except Exception as e:
-            print(f"{Fore.RED}[!] Error loading wordlist: {e}{Style.RESET_ALL}")
-    else:
-        print(f"{Fore.YELLOW}[!] Wordlist not found at {WORDLIST_PATH}{Style.RESET_ALL}")
-        print(f"{Fore.CYAN}[*] Using default common directories...{Style.RESET_ALL}")
-        # Default common directories if wordlist is missing
-        paths = [
-            'admin', 'administrator', 'login', 'wp-admin', 'wp-login', 'dashboard',
-            'panel', 'cpanel', 'phpmyadmin', 'api', 'backup', 'backups', 'config',
-            'uploads', 'upload', 'images', 'img', 'css', 'js', 'javascript',
-            'assets', 'static', 'media', 'files', 'docs', 'documents', 'downloads',
-            'robots.txt', 'sitemap.xml', '.git', '.env', '.htaccess', 'wp-content',
-            'wp-includes', 'includes', 'inc', 'lib', 'libs', 'src', 'source',
-            'test', 'tests', 'dev', 'development', 'staging', 'beta', 'debug',
-            'server-status', 'server-info', 'info.php', 'phpinfo.php', 'info',
-            'temp', 'tmp', 'cache', 'log', 'logs', 'error', 'errors', 'cgi-bin',
-            'bin', 'scripts', 'script', 'shell', 'console', 'terminal', 'exec',
-            'data', 'database', 'db', 'sql', 'mysql', 'postgres', 'mongodb',
-            'user', 'users', 'member', 'members', 'account', 'accounts', 'profile',
-            'register', 'signup', 'signin', 'auth', 'authenticate', 'oauth',
-            'api/v1', 'api/v2', 'api/v3', 'rest', 'graphql', 'swagger', 'docs/api',
-            'admin.php', 'login.php', 'index.php', 'config.php', 'setup.php',
-            'install', 'installation', 'setup', 'readme', 'readme.txt', 'readme.md',
-            'changelog', 'license', 'license.txt', 'version', 'version.txt'
-        ]
-    return paths
+    if not WORDLIST.exists():
+        return COMMON_PATHS
+    lines = WORDLIST.read_text(encoding="utf-8", errors="ignore").splitlines()
+    return [line.strip().lstrip("/") for line in lines if line.strip() and not line.startswith("#")]
 
-def print_dir_banner():
-    """prints the banner for this specific module."""
-    print(f"{Fore.GREEN}{Style.BRIGHT}")
-    banner = r"""
-    ____  _                __                       __
-   / __ \(_)_______  _____/ /_  ______ _________   / /
-  / / / / / ___/ _ \/ ___/ __ \/ __ \ `/ ___/ _ \ / / 
- / /_/ / / /  /  __/ /__/ / / / /_/ / /__/  __/ / /  
-/_____/_/_/   \___/\___/_/ /_/\____/\__,_/\___/_/_/   
-                                                     
-            >> Multi-Threaded Web Directory Scanner (AsyncIO) <<
-"""
-    print(banner)
-    print(Style.RESET_ALL)
 
-async def check_url(session, url, semaphore):
+def new_session():
+    # Test sites often have certificates of their own making
+    return aiohttp.ClientSession(headers={"User-Agent": user_agent()}, connector=aiohttp.TCPConnector(ssl=False, limit=_MOST_AT_ONCE),
+                                 timeout=aiohttp.ClientTimeout(total=15, sock_connect=8), cookie_jar=aiohttp.DummyCookieJar())
+
+
+async def ask(session, base, path, method) -> Page:
+    url = URL(f"{base}/{quote(path, safe='/%:@!$&()*+,;=~-._')}", encoded=True)
+    async with session.request(method, url, allow_redirects=False) as answer:
+        location = answer.headers.get("Location", "") if 300 <= answer.status < 400 else ""
+        size = None
+        if method == "GET":
+            body = await answer.content.read(_BODY_READ)
+            size = len(body.replace(path.encode(), b""))
+        return Page(path, answer.status, size, clean_text(location, 300))
+
+
+def interesting(status: int) -> bool:
+    return 200 <= status < 400 or status in _CLOSED_DOORS
+
+
+async def scan(base, paths, rate=DEFAULT_RATE) -> ScanResult:
+    result = ScanResult()
+    pace = Pace(rate)
+    async with new_session() as session:
+        fakes = []
+        for name in (secrets.token_hex(6), secrets.token_hex(12), f"{secrets.token_hex(4)}/{secrets.token_hex(4)}"):
+            await pace.turn()
+            try:
+                page = await ask(session, base, name, "GET")
+            except (aiohttp.ClientError, TimeoutError, OSError):
+                continue
+            if page.status == 429:
+                result.stopped = "The site asked to slow down before the scan began"
+                return result
+            fakes.append(page)
+        if not fakes:
+            result.stopped = "The site did not answer"
+            return result
+        fakes = [fake for fake in fakes if interesting(fake.status)]
+        # The size of a page is only known from a full request
+        method = "GET" if fakes else "HEAD"
+
+        failures = told_to_wait = 0
+        waiting = iter(dict.fromkeys(paths))
+        bar = tqdm(total=len(set(paths)), desc=f"{Fore.CYAN}Scanning", unit="path")
+
+        async def worker():
+            nonlocal failures, told_to_wait
+            for path in waiting:
+                if result.stopped:
+                    return
+                await pace.turn()
+                try:
+                    page = await ask(session, base, path, method)
+                    if method == "HEAD" and page.status in (405, 501):
+                        await pace.turn()
+                        page = await ask(session, base, path, "GET")
+                except (aiohttp.ClientError, TimeoutError, OSError):
+                    failures += 1
+                    if failures >= _FAILURES_IN_A_ROW:
+                        result.stopped = "The site stopped answering"
+                    continue
+                finally:
+                    bar.update(1)
+                failures = 0
+                if page.status == 429:
+                    told_to_wait += 1
+                    if told_to_wait >= _SLOW_DOWN_LIMIT:
+                        result.stopped = "The site asked to slow down. Try again later, at a lower speed"
+                elif interesting(page.status):
+                    if any(page.looks_like(fake) for fake in fakes):
+                        result.hidden += 1
+                    else:
+                        result.found.append(page)
+                        tqdm.write(f"[+] {page.status} /{clean_text(path)}" + (f" -> {page.location}" if page.location else ""))
+
+        await asyncio.gather(*(worker() for _ in range(max(1, min(_MOST_AT_ONCE, int(rate) * 2)))))
+        bar.close()
+    result.found.sort(key=lambda page: (page.status, page.path))
+    return result
+
+
+async def first_page(session, url):
+    """(status, where it points to) of a site's first page, or None when it does not answer."""
+    try:
+        async with session.get(url, allow_redirects=False) as answer:
+            return answer.status, answer.headers.get("Location", "")
+    except (aiohttp.ClientError, TimeoutError, OSError):
+        return None
+
+
+async def choose_base(session, target: Target) -> tuple[str, str]:
+    """The address to scan, and a note for the user.
+
+    Most sites only send http visitors on to https. Scanning the http side
+    would then find nothing, so switch to https on the same name.
     """
-    Async worker.
-    """
-    async with semaphore:
-        try:
-            # common user-agent
-            headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'}
-            
-            # send a 'head' request. it's faster than 'get'.
-            async with session.head(url, headers=headers, timeout=5, allow_redirects=True) as response:
-                if 200 <= response.status < 400:
-                    return url, response.status
-                return url, None
-        except (aiohttp.ClientError, asyncio.TimeoutError):
-            return url, None
+    if target.scheme:
+        return str(target), ""
+    secure, plain = str(replace(target, scheme="https")), str(replace(target, scheme="http"))
+    if target.port in (443, 8443):
+        return secure, ""
+    answer = await first_page(session, plain)
+    if answer is None:
+        return secure, ""
+    status, location = answer
+    place = urlsplit(location)
+    if 300 <= status < 400 and place.hostname:
+        if place.hostname == target.host and place.scheme == "https":
+            return f"https://{place.netloc}", ""
+        if place.hostname != target.host:
+            return plain, (f"{target.host} sends visitors to {clean_text(place.hostname)}. X-Recon stays on {target.host}. "
+                           "Scan the other name separately if it is in scope.")
+    return plain, ""
 
-def get_status_color(status_code):
-    """returns a color based on the http status code."""
-    if status_code is None: return Fore.WHITE
-    if 200 <= status_code < 300: return Fore.GREEN  # Success
-    if 300 <= status_code < 400: return Fore.CYAN   # Redirection
-    return Fore.RED                                # Error
 
-def print_and_save_results(target_url, found_paths):
-    """prints a beautiful summary table and saves the results as HTML."""
-    if not found_paths:
-        print(f"\n{Fore.YELLOW}[-] Scan Complete. No accessible directories or files found.{Style.RESET_ALL}")
+async def choose_and_scan(target, paths, rate):
+    async with new_session() as session:
+        base, note = await choose_base(session, target)
+    if note:
+        print(f"{Fore.YELLOW}[!] {note}")
+    print(f"{Fore.CYAN}[*] Trying {len(paths)} paths on {base}, {rate} a second")
+    return base, await scan(base, paths, rate)
+
+
+def print_and_save(base, result):
+    if result.hidden:
+        print(f"\n{Fore.YELLOW}[i] {result.hidden} page(s) are hidden: they look the same as pages that cannot exist.")
+    if not result.found:
+        print(f"\n{Fore.YELLOW}[-] Nothing found.")
         return
+    print(f"\n{Fore.GREEN}{Style.BRIGHT}✅ Found {len(result.found)} path(s) on {base}.\n")
+    rows = []
+    for page in result.found:
+        colour = "green" if page.status < 300 else "cyan" if page.status < 400 else "yellow"
+        print(f"{page.status:<8}{base}/{clean_text(page.path)}" + (f" -> {page.location}" if page.location else ""))
+        rows.append([Tag(page.status, colour), Link(f"/{page.path}", f"{base}/{quote(page.path, safe='/%')}"), page.location])
+    path = save_report("dirscan", base, "Directory Scan Report", "📁", [
+        Section("Paths", ["Status", "Path", "Sends you to"], rows,
+                note="401, 403 and 405 mean that something is there, but not open to you.")],
+        facts=[f"Found: {len(result.found)}", f"Hidden: {result.hidden}"], accent="green")
+    print(f"\n{Fore.CYAN}[+] Report saved to: {path}")
 
-    print(f"\n\n{Fore.GREEN}{Style.BRIGHT}✅ Scan Complete! Found {len(found_paths)} accessible path(s) on {target_url}.\n")
-    
-    print(f"{Style.BRIGHT}{Fore.WHITE}{'STATUS':<10}{'URL'}{Style.RESET_ALL}")
-    print(f"{Fore.WHITE}{'------':<10}{'---'}{Style.RESET_ALL}")
 
-    from datetime import datetime
-    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-    
-    html_rows = ""
-    for url, status_code in sorted(found_paths, key=lambda x: x[1]):
-        color = get_status_color(status_code)
-        print(f"{color}{status_code:<10}{Fore.YELLOW}{url}{Style.RESET_ALL}")
-        
-        status_color = "#00ff9d" if 200 <= status_code < 300 else "#00f3ff" if 300 <= status_code < 400 else "#ff4757"
-        esc_url = _html.escape(url, quote=True)
-        html_rows += f"""
-            <tr>
-                <td><span style="color: {status_color}; font-weight: bold;">{status_code}</span></td>
-                <td><a href="{esc_url}" target="_blank" style="color: #ffa502; text-decoration: none;">{esc_url}</a></td>
-            </tr>"""
+def main(arguments):
+    banners.show("dir_bruteforcer")
+    rate = DEFAULT_RATE
+    try:
+        rate = min(100, max(1, int(os.environ.get("XRECON_DIRECTORY_RATE", rate))))
+    except ValueError:
+        pass
+    target = parse_target(arguments[0] if arguments else input(f"{Fore.CYAN}Enter the site (for example example.com): {Style.RESET_ALL}"))
+    if not arguments:
+        print("\n[1] Gentle (5 a second)\n[2] Normal (10 a second)\n[3] Fast (50 a second, only where that is allowed)")
+        rate = SPEEDS.get(input(f"{Fore.CYAN}Select an option [2]: {Style.RESET_ALL}").strip(), rate)
+    base, result = asyncio.run(choose_and_scan(target, load_wordlist(), rate))
+    print_and_save(base, result)
+    if result.stopped:
+        print(f"{Fore.RED}[!] {result.stopped}.")
+        return 1
+    return 0
 
-    html_content = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Directory Scan - {_html.escape(target_url, quote=True)}</title>
-    <style>
-        * {{ margin: 0; padding: 0; box-sizing: border-box; }}
-        body {{
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
-            color: #e0e0e0;
-            padding: 2rem;
-            min-height: 100vh;
-        }}
-        .container {{
-            max-width: 1100px;
-            margin: 0 auto;
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(0, 255, 157, 0.3);
-            border-radius: 16px;
-            padding: 2rem;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-        }}
-        .header {{
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-            border-bottom: 2px solid #00ff9d;
-            padding-bottom: 1.5rem;
-            margin-bottom: 2rem;
-        }}
-        .header-icon {{ font-size: 2.5rem; }}
-        h1 {{ color: #00ff9d; font-size: 1.75rem; margin-bottom: 0.25rem; }}
-        .subtitle {{ color: #888; font-size: 0.9rem; }}
-        .meta {{
-            display: flex;
-            gap: 1rem;
-            margin-bottom: 2rem;
-            flex-wrap: wrap;
-        }}
-        .badge {{
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            padding: 0.5rem 1rem;
-            background: rgba(0, 255, 157, 0.1);
-            border: 1px solid rgba(0, 255, 157, 0.3);
-            border-radius: 8px;
-            font-size: 0.85rem;
-        }}
-        table {{ width: 100%; border-collapse: collapse; }}
-        th {{
-            text-align: left;
-            padding: 0.75rem 1rem;
-            background: rgba(0, 255, 157, 0.1);
-            color: #00ff9d;
-            font-weight: 600;
-            text-transform: uppercase;
-            font-size: 0.75rem;
-            letter-spacing: 0.05em;
-        }}
-        td {{ padding: 0.75rem 1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }}
-        tr:hover td {{ background: rgba(255, 255, 255, 0.02); }}
-        .legend {{
-            display: flex;
-            gap: 1.5rem;
-            margin-bottom: 1rem;
-            font-size: 0.85rem;
-        }}
-        .legend-item {{ display: flex; align-items: center; gap: 0.5rem; }}
-        .dot {{ width: 10px; height: 10px; border-radius: 50%; }}
-        .footer {{
-            margin-top: 2rem;
-            padding-top: 1rem;
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
-            text-align: center;
-            color: #666;
-            font-size: 0.85rem;
-        }}
-    </style>
-</head>
-<body>
-    <div class="container">
-        <div class="header">
-            <span class="header-icon">📁</span>
-            <div>
-                <h1>Directory Scan Report</h1>
-                <div class="subtitle">AsyncIO Web Directory Discovery</div>
-            </div>
-        </div>
-        
-        <div class="meta">
-            <div class="badge">🎯 Target: <strong>{_html.escape(target_url, quote=True)}</strong></div>
-            <div class="badge">✓ Found: <strong>{len(found_paths)}</strong> paths</div>
-            <div class="badge">📅 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</div>
-        </div>
-        
-        <div class="legend">
-            <div class="legend-item"><span class="dot" style="background: #00ff9d;"></span> 2xx Success</div>
-            <div class="legend-item"><span class="dot" style="background: #00f3ff;"></span> 3xx Redirect</div>
-            <div class="legend-item"><span class="dot" style="background: #ff4757;"></span> 4xx/5xx Error</div>
-        </div>
-        
-        <table>
-            <thead>
-                <tr>
-                    <th style="width: 100px;">Status</th>
-                    <th>URL</th>
-                </tr>
-            </thead>
-            <tbody>
-                {html_rows}
-            </tbody>
-        </table>
-        
-        <div class="footer">
-            <p>Generated by <strong>X-Recon v3.0</strong> | Created by Muhammad Izaz Haider</p>
-        </div>
-    </div>
-</body>
-</html>"""
-
-    safe_name = target_url.replace('://', '_').replace('/', '_').replace(':', '_')
-    results_file = os.path.join(RESULTS_DIR, f'dirscan_{safe_name}_{timestamp}.html')
-    with open(results_file, 'w', encoding='utf-8') as f:
-        f.write(html_content)
-    
-    print(f"\n{Fore.CYAN}[+] HTML Report saved to: {results_file}{Style.RESET_ALL}")
-
-async def main():
-    import sys
-    os.makedirs(RESULTS_DIR, exist_ok=True)
-    print_dir_banner()
-    
-    target_url = ""
-    concurrency = 200
-    
-    if len(sys.argv) > 1:
-        target_url = sys.argv[1]
-        # Auto-add http if missing for robust CLI usage
-        if not target_url.startswith('http'):
-            target_url = 'http://' + target_url
-        print(f"{Fore.CYAN}[info]Target received via CLI: {target_url}[/info]")
-        print("[dim]Running in automated mode (Speed: Fast)[/dim]")
-    else:
-        target_url = input(f"{Fore.CYAN}Enter the full target URL (e.g., http://example.com): {Style.RESET_ALL}").strip()
-        print("\n---[ Scan Speed (Async) ]---")
-        print("[1] Normal (50 concurrent requests)")
-        print("[2] Fast (200 concurrent requests)")
-        print("[3] Insane (500 concurrent requests)")
-        speed_choice = input(f"{Fore.CYAN}Select an option: {Style.RESET_ALL}").strip()
-        
-        concurrency = 50
-        if speed_choice == '2': concurrency = 200
-        elif speed_choice == '3': concurrency = 500
-
-    paths_to_check = load_wordlist()
-    found_paths = []
-    full_urls_to_check = [f"{target_url}/{path}" for path in paths_to_check]
-    total_urls = len(full_urls_to_check)
-    print(f"\n{Fore.CYAN}{Style.BRIGHT}[*] Starting scan on {target_url} with concurrency {concurrency}...{Style.RESET_ALL}")
-    
-    # Process in chunks to avoid overloading memory with too many Task objects
-    # Even with async, creating 700k Task objects at once is heavy.
-    chunk_size = 50000 
-    
-    semaphore = asyncio.Semaphore(concurrency)
-    
-    async with aiohttp.ClientSession() as session:
-        # Tqdm context
-        with tqdm(total=total_urls, desc=f"{Fore.CYAN}Scanning", unit="path") as pbar:
-            for i in range(0, total_urls, chunk_size):
-                chunk = full_urls_to_check[i:i + chunk_size]
-                tasks = [check_url(session, url, semaphore) for url in chunk]
-                
-                # We await each chunk's completion before moving to next chunk
-                # For massive lists, this keeps memory usage flat.
-                for future in asyncio.as_completed(tasks):
-                    url, status_code = await future
-                    if status_code is not None:
-                        found_paths.append((url, status_code))
-                        # Real-time output
-                        color = get_status_color(status_code)
-                        tqdm.write(f"{color}[+] Found: {status_code} - {url}{Style.RESET_ALL}")
-                    
-                    pbar.update(1)
-
-    print_and_save_results(target_url, found_paths)
 
 if __name__ == "__main__":
-    if os.name == 'nt':
-        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
-    try:
-        asyncio.run(main())
-    except KeyboardInterrupt:
-        print(f"\n{Fore.RED}[!] Scan interrupted by user.{Style.RESET_ALL}")
+    run(main)

@@ -20,12 +20,14 @@ env/
 .DS_Store
 Thumbs.db
 
-# Project Data (Optional: Prevent large scan results from uploading)
-# Comment these out if you WANT to save results to GitHub
-results/
+# What X-Recon saves while it runs
 data/results/
-logs/
+data/settings.json
+data/server.json
+data/server.log
+results/
+banner_results.txt
 
-# Server runtime files
-server/server.log
-server/.server.pid
+# Tests
+.pytest_cache/
+.ruff_cache/

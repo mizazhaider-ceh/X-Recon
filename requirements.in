@@ -1,0 +1,17 @@
+# Direct dependencies. requirements.txt is the locked version of this file.
+# Update it with: uv pip compile requirements.in --universal --python-version 3.11 --generate-hashes -o requirements.txt
+aiohttp
+beautifulsoup4
+colorama
+dnspython
+fastapi
+idna
+psutil
+python-dotenv
+python-nmap
+python-whois
+rich
+tqdm
+uvicorn
+websockets
+yarl

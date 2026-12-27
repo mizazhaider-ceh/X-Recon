@@ -1,0 +1,15 @@
+extend-exclude = ["tests/test_xrecon.py"]
+line-length = 150
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "S"]
+ignore = [
+    "S101",    # assert is fine in tests and for facts the code guarantees
+    "S104", "S311",
+    "S603", "S607",  # programs are started from fixed lists, never through a shell
+    "ASYNC109", "ASYNC110",
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["S", "ASYNC", "B", "E501"]

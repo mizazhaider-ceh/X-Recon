@@ -1,7 +1,8 @@
 import socket
 import threading
-from colorama import Fore, Style, init
 from datetime import datetime
+
+from colorama import Fore, Style, init
 
 # Initialize colorama
 init(autoreset=True)
@@ -20,7 +21,7 @@ def grab_banner(ip, port, timeout):
         banner = s.recv(1024).decode(errors='ignore').strip()
         s.close()
         return banner if banner else "No banner received"
-    except socket.timeout:
+    except TimeoutError:
         return "Timeout"
     except Exception:
         return None
@@ -39,7 +40,7 @@ def scan_port(ip, port, timeout, output_file):
 
 def start_scan(ip, ports, timeout, output_file):
     print(f"{Fore.CYAN}[*] Starting banner grabbing on {ip} at {datetime.now()}\n")
-    
+
     threads = []
     for port in ports:
         t = threading.Thread(target=scan_port, args=(ip, port, timeout, output_file))
@@ -62,7 +63,7 @@ if __name__ == "__main__":
             start_port = int(input("Start port: "))
             end_port = int(input("End port: "))
             ports = list(range(start_port, end_port + 1))
-        except (ValueError, TypeError) as e:
+        except (ValueError, TypeError):
             print(f"{Fore.RED}Invalid port range. Using default ports.")
             ports = common_ports
     else:
