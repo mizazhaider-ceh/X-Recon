@@ -10,6 +10,7 @@ class FakeProvider:
     def __init__(self):
         self.mode = "ok"
         self.requests = []
+        self.sent_elsewhere = []
         self.release = threading.Event()
         self.key = "test-key-123456"
 
@@ -17,6 +18,10 @@ class FakeProvider:
         if request.headers.get("Authorization") != f"Bearer {self.key}":
             return web.json_response({"error": {"message": f"Incorrect API key {self.key} provided"}}, status=401)
         return web.json_response({"data": [{"id": "models/zeta"}, {"id": "alpha"}, {"id": 5}, "junk"]})
+
+    async def elsewhere(self, request):
+        self.sent_elsewhere.append(dict(request.headers))
+        return web.json_response({})
 
     async def chat(self, request):
         body = await request.json()
@@ -28,7 +33,7 @@ class FakeProvider:
         }
         if self.mode in errors:
             status, message = errors[self.mode]
-            return web.json_response({"error": {"message": message}}, status=status, headers={"Location": "http://127.0.0.1:1/"})
+            return web.json_response({"error": {"message": message}}, status=status, headers={"Location": f"{self.url}/elsewhere"})
         if self.mode == "plain_json":
             return web.json_response({"choices": [{"message": {"content": "whole answer"}, "finish_reason": "stop"}]})
         if self.mode == "ok_but_error":
@@ -78,6 +83,7 @@ class FakeProvider:
                 app = web.Application()
                 app.router.add_get("/v1/models", self.models)
                 app.router.add_post("/v1/chat/completions", self.chat)
+                app.router.add_route("*", "/v1/elsewhere", self.elsewhere)
                 self.runner = web.AppRunner(app, shutdown_timeout=0.1)
                 await self.runner.setup()
                 site = web.TCPSite(self.runner, "127.0.0.1", 0)

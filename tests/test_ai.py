@@ -110,6 +110,12 @@ def test_each_problem_has_its_own_words_and_the_chat_stays_usable(dashboard, pro
     assert done["result"] == "complete" and text == "Hello café"
 
 
+def test_the_key_does_not_follow_a_redirect(dashboard, provider):
+    provider.mode = "redirect"
+    ask(dashboard)
+    assert provider.sent_elsewhere == []
+
+
 def test_different_problems_do_not_share_words(dashboard, provider):
     messages = set()
     for provider.mode in ("wrong_key", "limit", "no_model"):

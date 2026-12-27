@@ -68,6 +68,7 @@ def test_a_module_that_ignores_stop_is_forced():
     started = time.monotonic()
     events, _ = scan(["stubborn"], stop, grace=0.5)
     assert 0.4 < time.monotonic() - started < 6
+    assert not running(int(lines(events)[0].split()[1]))
     assert results(events) == {"stubborn": "stopped"}
 
 
@@ -95,8 +96,17 @@ def test_progress_is_limited_and_not_stored():
 
 
 def test_a_module_that_asks_for_typing_fails():
+    """Also when the server itself runs in a terminal where somebody could type."""
+    terminal, keyboard = os.pipe()
+    saved = os.dup(0)
+    os.dup2(terminal, 0, inheritable=True)
     started = time.monotonic()
-    events, _ = scan(["asks"])
+    try:
+        events, _ = scan(["asks"], minutes=0.1)
+    finally:
+        os.dup2(saved, 0)
+        for handle in (saved, terminal, keyboard):
+            os.close(handle)
     assert results(events) == {"asks": "failed"} and time.monotonic() - started < 10
 
 
