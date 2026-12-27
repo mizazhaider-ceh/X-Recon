@@ -1,22 +1,31 @@
 #!/usr/bin/env python3
-"""
-╔═══════════════════════════════════════════════════════════════════════════════╗
-║                          X-RECON v3.0 - Main CLI                              ║
-║                    Created by Muhammad Izaz Haider                            ║
-╚═══════════════════════════════════════════════════════════════════════════════╝
-"""
+"""X-Recon: main menu and command line. Created by Muhammad Izaz Haider."""
 
+import argparse
 import os
 import re
 import subprocess
 import sys
-from colorama import init, Fore, Style
 
-# Initialize colorama
-init(autoreset=True)
+from server import VERSION, doctor
+
+_problems = [problem for problem in doctor.check() if problem.fatal]
+if _problems and __name__ == "__main__" and "doctor" not in sys.argv[1:]:
+    doctor.report(_problems)
+    sys.exit(1)
+
+try:
+    from colorama import Fore, Style, init
+    init(autoreset=True)
+except ImportError:   # only reachable for "main.py doctor"
+    class _NoColour:
+        def __getattr__(self, name):
+            return ""
+    Fore = Style = _NoColour()
 
 # Only plain module filenames from modules/ may be launched
-_SAFE_MODULE = re.compile(r"^[A-Za-z0-9_]+\.py$")
+_SAFE_MODULE = re.compile(r"[A-Za-z0-9_]+\.py")
+ROOT = os.path.dirname(os.path.abspath(__file__))
 
 def print_banner():
     """Display the X-Recon banner"""
@@ -26,7 +35,7 @@ def print_banner():
    ╚██╗██╔╝       ██╔══██╗██╔════╝██╔════╝██╔═══██╗████╗  ██║
     ╚███╔╝  █████╗██████╔╝█████╗  ██║     ██║   ██║██╔██╗ ██║
     ██╔██╗  ╚════╝██╔══██╗██╔══╝  ██║     ██║   ██║██║╚██╗██║
-   ██╔╝ ██╗       ██║  ██║███████╗╚██████╗╚██████╔╝██║ ╚████║   {Fore.GREEN}v3.0{Fore.CYAN}
+   ██╔╝ ██╗       ██║  ██║███████╗╚██████╗╚██████╔╝██║ ╚████║   {Fore.GREEN}v{VERSION}{Fore.CYAN}
    ╚═╝  ╚═╝       ╚═╝  ╚═╝╚══════╝ ╚═════╝ ╚═════╝ ╚═╝  ╚═══╝
 
             {Fore.YELLOW}>> Advanced Reconnaissance & Security Toolkit <<{Fore.CYAN}
@@ -73,7 +82,7 @@ def print_menu():
 ─────────────────────────────────────────────────────────────────────────────{Style.RESET_ALL}
 
   {Fore.GREEN}[10]{Style.RESET_ALL} AI Cyber-Assistant       │  {Fore.GREEN}[WEB]{Style.RESET_ALL} Web Dashboard
-      Powered by Cerebras Llama    │      Modern Visual Interface
+      Your choice of AI provider   │      Modern Visual Interface
 
   {Fore.MAGENTA}[SERVER]{Style.RESET_ALL} Server Management
       Start/Stop/Restart/Foreground/Background
@@ -86,34 +95,27 @@ def print_menu():
 
 def run_module(module_name):
     """Run a specific module safely (no shell, validated filename)."""
-    if not _SAFE_MODULE.match(module_name):
+    if not _SAFE_MODULE.fullmatch(module_name):
         print(f"{Fore.RED}[!] Invalid module name: {module_name}{Style.RESET_ALL}")
         return
-    module_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "modules", module_name)
+    module_path = os.path.join(ROOT, "modules", module_name)
     if not os.path.isfile(module_path):
         print(f"{Fore.RED}[!] Module not found: {module_name}{Style.RESET_ALL}")
         return
     try:
-        subprocess.run([sys.executable, module_path], check=False)
+        subprocess.run([sys.executable, "-m", f"modules.{module_name[:-3]}"], check=False, cwd=ROOT)
     except OSError as e:
         print(f"{Fore.RED}[!] Failed to launch {module_name}: {e}{Style.RESET_ALL}")
 
-def launch_web_dashboard():
-    """Launch the web dashboard"""
-    print(f"\n{Fore.CYAN}[*] Starting X-Recon Web Server...{Style.RESET_ALL}")
-    # Add server directory to path
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'server'))
-    from server_manager import start_server
-    start_server(background=False)
+def launch_web_dashboard(port=None, open_browser=True):
+    """Run the web dashboard until Ctrl+C."""
+    from server.server_manager import ServerManager
+    return ServerManager(port=port, open_browser=open_browser).start_foreground()
 
 def launch_server_manager():
     """Launch server management menu"""
-    print(f"\n{Fore.CYAN}[*] Opening Server Manager...{Style.RESET_ALL}")
-    # Add server directory to path
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'server'))
-    from server_manager import ServerManager
-    manager = ServerManager()
-    manager.show_menu()
+    from server.server_manager import ServerManager
+    ServerManager().show_menu()
 
 def launch_ai_assistant():
     """Launch AI assistant"""
@@ -125,9 +127,9 @@ def main():
     while True:
         print_banner()
         print_menu()
-        
+
         choice = input(f"\n{Fore.CYAN}┌─[X-Recon]─[Select Tool]\n└──╼ $ {Style.RESET_ALL}").strip().lower()
-        
+
         if choice == '1':
             run_module('dns_scanner.py')
         elif choice == '2':
@@ -159,9 +161,33 @@ def main():
             print(f"\n{Fore.RED}[!] Invalid option{Style.RESET_ALL}")
             input(f"{Fore.YELLOW}Press Enter to continue...{Style.RESET_ALL}")
 
+def port_number(text):
+    if text.isdigit() and 1 <= int(text) <= 65535:
+        return int(text)
+    raise argparse.ArgumentTypeError("must be a number from 1 to 65535")
+
+def command_line(arguments=None):
+    """`main.py` opens the menu; `main.py web` and `main.py doctor` skip it."""
+    parser = argparse.ArgumentParser(prog="main.py", description="X-Recon. Without a command it opens the menu.")
+    commands = parser.add_subparsers(dest="command")
+    web = commands.add_parser("web", help="start the web dashboard")
+    web.add_argument("--port", type=port_number, default=None, help="default: 8000")
+    web.add_argument("--no-browser", action="store_true", help="only print the address")
+    commands.add_parser("doctor", help="check that everything is installed")
+    options = parser.parse_args(arguments)
+
+    if options.command == "doctor":
+        problems = doctor.check()
+        doctor.report(problems)
+        return 1 if any(problem.fatal for problem in problems) else 0
+    if options.command == "web":
+        return 0 if launch_web_dashboard(options.port, not options.no_browser) else 1
+    main()
+    return 0
+
 if __name__ == "__main__":
     try:
-        main()
-    except KeyboardInterrupt:
-        print(f"\n\n{Fore.YELLOW}[!] Interrupted by user{Style.RESET_ALL}")
+        sys.exit(command_line())
+    except (KeyboardInterrupt, EOFError):
+        print(f"\n\n{Fore.YELLOW}[!] Closed{Style.RESET_ALL}")
         sys.exit(0)

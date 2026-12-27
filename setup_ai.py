@@ -1,75 +1,73 @@
 #!/usr/bin/env python3
-"""
-X-Recon AI Setup Helper
-Quick setup for Cerebras API integration
-"""
+"""Choose an AI provider and save its key. Run: python setup_ai.py"""
 
-import os
-from colorama import init, Fore, Style
+import asyncio
+import getpass
+import sys
+from urllib.parse import urlsplit
+
+from colorama import Fore, Style, init
+
+from server.ai import AiClient, AiError
+from server.providers import CUSTOM_ADDRESS, PROVIDERS
+from server.settings import Settings, write_env_value
 
 init(autoreset=True)
 
-def print_banner():
-    print(f"{Fore.CYAN}{Style.BRIGHT}")
-    print(r"""
-    ╔═══════════════════════════════════════════════╗
-    ║   🤖 X-Recon AI Setup Helper                 ║
-    ║   Get your FREE Cerebras API key in 2 mins!  ║
-    ╚═══════════════════════════════════════════════╝
-    """)
-    print(Style.RESET_ALL)
 
-def main():
-    print_banner()
-    
-    # Check if .env already exists
-    env_path = os.path.join(os.path.dirname(__file__), '.env')
-    
-    if os.path.exists(env_path):
-        with open(env_path, 'r') as f:
-            content = f.read()
-            if 'CEREBRAS_API_KEY' in content and len(content.split('=')[-1].strip()) > 10:
-                print(f"{Fore.GREEN}✅ API key is already configured in .env file!")
-                print(f"{Fore.YELLOW}   If you want to update it, edit the .env file directly.")
-                return
-    
-    print(f"{Fore.CYAN}📋 Follow these simple steps:{Style.RESET_ALL}\n")
-    print(f"{Fore.WHITE}1. Open your browser and go to: {Fore.YELLOW}https://cloud.cerebras.ai/{Style.RESET_ALL}")
-    print(f"{Fore.WHITE}2. Sign up for FREE (no credit card required){Style.RESET_ALL}")
-    print(f"{Fore.WHITE}3. Go to API Keys section{Style.RESET_ALL}")
-    print(f"{Fore.WHITE}4. Click 'Create New API Key'{Style.RESET_ALL}")
-    print(f"{Fore.WHITE}5. Copy your API key{Style.RESET_ALL}")
-    print()
-    
-    # Prompt for API key
-    print(f"{Fore.GREEN}Enter your Cerebras API key:{Style.RESET_ALL}")
-    api_key = input(f"{Fore.CYAN}> {Style.RESET_ALL}").strip()
-    
-    if not api_key:
-        print(f"{Fore.RED}❌ No API key entered. Setup cancelled.{Style.RESET_ALL}")
-        return
-    
-    # Validate key format (basic check)
-    if len(api_key) < 20:
-        print(f"{Fore.YELLOW}⚠️  Warning: This doesn't look like a valid API key (too short){Style.RESET_ALL}")
-        confirm = input(f"{Fore.CYAN}Continue anyway? (y/n): {Style.RESET_ALL}").lower()
-        if confirm != 'y':
-            return
-    
-    # Write to .env file
+def main(settings: Settings | None = None) -> int:
+    settings = settings or Settings()
+    print(f"{Fore.CYAN}{Style.BRIGHT}X-Recon AI set-up{Style.RESET_ALL}\n")
+    providers = list(PROVIDERS.values())
+    for number, provider in enumerate(providers, 1):
+        ready = f" {Fore.GREEN}(set up)" if not provider.local and provider.ready(settings) else ""
+        print(f"[{number}] {Style.BRIGHT}{provider.name}{Style.RESET_ALL}{ready}\n    {provider.note}")
+    choice = input(f"\n{Fore.CYAN}Choose a provider (Enter to leave): {Style.RESET_ALL}").strip()
+    if not choice.isdigit() or not 1 <= int(choice) <= len(providers):
+        print("Nothing was changed.")
+        return 1
+    provider = providers[int(choice) - 1]
+
     try:
-        with open(env_path, 'w') as f:
-            f.write(f"# X-Recon AI Configuration\n")
-            f.write(f"# Get your free API key from: https://cloud.cerebras.ai/\n\n")
-            f.write(f"CEREBRAS_API_KEY={api_key}\n")
-        
-        print(f"\n{Fore.GREEN}✅ Success! API key saved to .env file{Style.RESET_ALL}")
-        print(f"{Fore.CYAN}🚀 You can now use the AI Assistant (Option 10) in X-Recon!{Style.RESET_ALL}")
-        print(f"{Fore.YELLOW}💡 Tip: Never share your .env file or commit it to Git!{Style.RESET_ALL}")
-        
-    except Exception as e:
-        print(f"{Fore.RED}❌ Error writing .env file: {e}{Style.RESET_ALL}")
+        if provider.id == "custom":
+            address = input(f"{Fore.CYAN}Address, ending before /chat/completions: {Style.RESET_ALL}").strip()
+            if urlsplit(address).scheme not in ("http", "https"):
+                print(f"{Fore.RED}[!] The address must start with https:// (or http:// on your own network)")
+                return 1
+            write_env_value(settings.env_file, CUSTOM_ADDRESS, address)
+        if provider.key_name:
+            if provider.key_page:
+                print(f"Get a key at {provider.key_page}")
+            key = getpass.getpass("API key (it stays hidden, Enter keeps the old one): ").strip()
+            if key:
+                write_env_value(settings.env_file, provider.key_name, key)
+    except ValueError as error:
+        print(f"{Fore.RED}[!] {error}")
+        return 1
+    settings.change(provider=provider.id)
+
+    names = []
+    try:
+        names = asyncio.run(AiClient(settings).models())
+    except AiError as error:
+        print(f"{Fore.YELLOW}[!] {error}")
+    for number, name in enumerate(names, 1):
+        print(f"[{number}] {name}")
+    model = input(f"{Fore.CYAN}Model ({'number or ' if names else ''}name): {Style.RESET_ALL}").strip()
+    if model.isdigit() and 1 <= int(model) <= len(names):
+        model = names[int(model) - 1]
+    if not model:
+        print("Saved. Choose a model later, on the Settings page.")
+        return 0
+    settings.change(model=model)
+    print(f"\n{Fore.GREEN}✅ Saved: {provider.name}, {model}")
+    print(f"{Fore.YELLOW}Your key is in {settings.env_file.name}. Never share that file or put it on GitHub.")
+    return 0
+
 
 if __name__ == "__main__":
-    main()
-    input(f"\n{Fore.WHITE}Press Enter to exit...{Style.RESET_ALL}")
+    try:
+        sys.exit(main())
+    except (KeyboardInterrupt, EOFError):
+        print("\nNothing more was changed.")
+        sys.exit(1)

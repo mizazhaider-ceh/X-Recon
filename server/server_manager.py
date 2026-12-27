@@ -1,266 +1,211 @@
-"""
-X-Recon Server Manager
-Handles web server lifecycle: start, stop, restart, background mode
-"""
+"""Start, stop and look after the web server."""
 
+import json
 import os
-import sys
 import subprocess
-import signal
+import sys
 import time
-import psutil
+import urllib.error
+import urllib.request
+import webbrowser
 from pathlib import Path
+
+import psutil
 from colorama import Fore, Style
 
+from server.access import CONTROL_HEADER, LINK_PATH
+from server.server import DEFAULT_PORT, HOST, serve
+from server.settings import ROOT, write_file
+
+_START_SECONDS = 30
+_STOP_SECONDS = 20  # the server first ends a running scan
+
+
 class ServerManager:
-    def __init__(self):
-        self.script_dir = Path(__file__).parent
-        self.server_script = self.script_dir / "server.py"
-        self.pid_file = self.script_dir / ".server.pid"
-        self.log_file = self.script_dir / "server.log"
-        
-    def is_running(self):
-        """Check if server is currently running"""
-        if not self.pid_file.exists():
-            return False
-            
+    def __init__(self, port: int | None = None, data_dir: Path = ROOT / "data", open_browser: bool = True):
+        self.port = port or DEFAULT_PORT
+        self.data_dir = Path(data_dir)
+        self.open_browser = open_browser
+        # Both files are readable by their owner only: they hold a way into the dashboard
+        self.run_file = self.data_dir / "server.json"
+        self.log_file = self.data_dir / "server.log"
+
+    # --- What is running ---
+
+    def _running(self) -> dict | None:
+        """The details of the running server. Clears up a leftover file."""
         try:
-            with open(self.pid_file, 'r') as f:
-                pid = int(f.read().strip())
-            
-            # Check if process exists
-            if psutil.pid_exists(pid):
-                proc = psutil.Process(pid)
-                if 'python' in proc.name().lower() and 'server.py' in ' '.join(proc.cmdline()):
-                    return True
-        except (ValueError, psutil.NoSuchProcess):
+            info = json.loads(self.run_file.read_text(encoding="utf-8"))
+            process = psutil.Process(info["pid"])
+            # Process numbers are used again, so the start time has to match too
+            if abs(process.create_time() - info["created"]) < 1 and process.status() != psutil.STATUS_ZOMBIE:
+                return {**info, "process": process}
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError, KeyError, TypeError, psutil.Error):
             pass
-        
-        # Clean up stale PID file
-        if self.pid_file.exists():
-            self.pid_file.unlink()
-        return False
-    
-    def get_pid(self):
-        """Get server PID if running"""
-        if self.pid_file.exists():
-            try:
-                with open(self.pid_file, 'r') as f:
-                    return int(f.read().strip())
-            except (FileNotFoundError, ValueError, OSError, PermissionError) as e:
-                # Log error but don't crash - PID file may be corrupted
-                return None
+        self.run_file.unlink(missing_ok=True)
         return None
-    
-    def start_foreground(self):
-        """Start server in foreground (blocking)"""
-        if self.is_running():
-            print(f"{Fore.YELLOW}[!] Server is already running (PID: {self.get_pid()}){Style.RESET_ALL}")
+
+    def is_running(self) -> bool:
+        return self._running() is not None
+
+    def get_pid(self) -> int | None:
+        info = self._running()
+        return info["pid"] if info else None
+
+    def new_link(self) -> str:
+        """A fresh one-time link from the running server."""
+        info = self._running()
+        if info is None:
+            raise RuntimeError("The server is not running")
+        request = urllib.request.Request(f"http://{HOST}:{info['port']}{LINK_PATH}", method="POST",
+                                         headers={CONTROL_HEADER: info["control"]})
+        # Never through a proxy such as Burp: the request holds the control token
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(request, timeout=5) as answer:
+            return json.load(answer)["link"]
+
+    # --- Start and stop ---
+
+    def start_foreground(self) -> bool:
+        """Run the server here until Ctrl+C."""
+        if self._already_running():
             return False
-        
-        print(f"{Fore.CYAN}>> Starting X-Recon Web Server on http://127.0.0.1:8000{Style.RESET_ALL}")
-        print(f"{Fore.YELLOW}   Press CTRL+C to stop the server{Style.RESET_ALL}\n")
-        
+
+        def write_run_file(access):
+            write_file(self.run_file, json.dumps({
+                "pid": os.getpid(), "created": psutil.Process().create_time(), "port": self.port,
+                "control": access.control_token}))
         try:
-            process = subprocess.Popen(
-                [sys.executable, str(self.server_script)],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1
-            )
-            
-            # Save PID
-            with open(self.pid_file, 'w') as f:
-                f.write(str(process.pid))
-            
-            # Stream output
-            for line in process.stdout:
-                print(line, end='')
-            
-            process.wait()
-            
+            return serve(self.port, open_browser=self.open_browser, data_dir=self.data_dir, on_start=write_run_file)
         except KeyboardInterrupt:
-            print(f"\n{Fore.YELLOW}[i] Shutting down server...{Style.RESET_ALL}")
-            process.terminate()
-            process.wait()
+            print(f"\n{Fore.YELLOW}[i] Server stopped{Style.RESET_ALL}")
+            return True
         finally:
-            if self.pid_file.exists():
-                self.pid_file.unlink()
-        
-        return True
-    
-    def start_background(self):
-        """Start server in background (non-blocking)"""
-        if self.is_running():
-            print(f"{Fore.YELLOW}[!] Server is already running (PID: {self.get_pid()}){Style.RESET_ALL}")
+            info = self._running()
+            if info and info["pid"] == os.getpid():
+                self.run_file.unlink(missing_ok=True)
+
+    def start_background(self) -> bool:
+        """Start the server as its own program and wait until it answers."""
+        if self._already_running():
             return False
-        
-        print(f"{Fore.CYAN}>> Starting X-Recon Web Server in background...{Style.RESET_ALL}")
-        
-        # Open log file
-        log_handle = open(self.log_file, 'w')
-        
-        # Start process in background
-        process = subprocess.Popen(
-            [sys.executable, str(self.server_script)],
-            stdout=log_handle,
-            stderr=subprocess.STDOUT,
-            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0,
-            start_new_session=True if os.name != 'nt' else False
-        )
-        # The child inherited the handle; close our copy
-        log_handle.close()
-        
-        # Save PID
-        with open(self.pid_file, 'w') as f:
-            f.write(str(process.pid))
-        
-        # Wait a moment to check if it started successfully
-        time.sleep(2)
-        
-        if self.is_running():
-            print(f"{Fore.GREEN}✓ Server started successfully (PID: {process.pid}){Style.RESET_ALL}")
-            print(f"{Fore.CYAN}  URL: http://127.0.0.1:8000{Style.RESET_ALL}")
-            print(f"{Fore.YELLOW}  Logs: {self.log_file}{Style.RESET_ALL}")
-            return True
+        print(f"{Fore.CYAN}>> Starting the server in the background...{Style.RESET_ALL}")
+        write_file(self.log_file, "")
+        if os.name == "nt":
+            own_group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
         else:
-            print(f"{Fore.RED}✗ Server failed to start. Check {self.log_file} for details.{Style.RESET_ALL}")
-            return False
-    
-    def stop(self):
-        """Stop the running server"""
-        if not self.is_running():
-            print(f"{Fore.YELLOW}[!] Server is not running{Style.RESET_ALL}")
-            return False
-        
-        pid = self.get_pid()
-        print(f"{Fore.CYAN}>> Stopping server (PID: {pid})...{Style.RESET_ALL}")
-        
-        try:
-            proc = psutil.Process(pid)
-            proc.terminate()
-            
-            # Wait for graceful shutdown
-            try:
-                proc.wait(timeout=5)
-                print(f"{Fore.GREEN}✓ Server stopped successfully{Style.RESET_ALL}")
-            except psutil.TimeoutExpired:
-                # Force kill if it doesn't stop
-                proc.kill()
-                print(f"{Fore.YELLOW}✓ Server force-stopped{Style.RESET_ALL}")
-            
-            # Clean up PID file
-            if self.pid_file.exists():
-                self.pid_file.unlink()
-            
-            return True
-            
-        except psutil.NoSuchProcess:
-            print(f"{Fore.YELLOW}[!] Process not found, cleaning up...{Style.RESET_ALL}")
-            if self.pid_file.exists():
-                self.pid_file.unlink()
-            return False
-    
-    def restart(self):
-        """Restart the server"""
-        print(f"{Fore.CYAN}>> Restarting server...{Style.RESET_ALL}")
-        self.stop()
-        time.sleep(1)
-        return self.start_background()
-    
-    def status(self):
-        """Show server status"""
-        if self.is_running():
-            pid = self.get_pid()
-            proc = psutil.Process(pid)
-            uptime = time.time() - proc.create_time()
-            
-            print(f"\n{Fore.GREEN}● Server Status: RUNNING{Style.RESET_ALL}")
-            print(f"  PID: {pid}")
-            print(f"  Uptime: {int(uptime)}s")
-            print(f"  URL: http://127.0.0.1:8000")
-            print(f"  Memory: {proc.memory_info().rss / 1024 / 1024:.1f} MB\n")
-        else:
-            print(f"\n{Fore.RED}○ Server Status: STOPPED{Style.RESET_ALL}\n")
-    
-    def show_menu(self):
-        """Show server management menu"""
-        while True:
-            print(f"\n{Fore.CYAN}{Style.BRIGHT}╔══════════════════════════════════════╗{Style.RESET_ALL}")
-            print(f"{Fore.CYAN}{Style.BRIGHT}║   X-RECON WEB SERVER MANAGER        ║{Style.RESET_ALL}")
-            print(f"{Fore.CYAN}{Style.BRIGHT}╚══════════════════════════════════════╝{Style.RESET_ALL}\n")
-            
-            self.status()
-            
-            print(f"{Fore.MAGENTA}[1]{Style.RESET_ALL} Start Server (Foreground)")
-            print(f"{Fore.MAGENTA}[2]{Style.RESET_ALL} Start Server (Background)")
-            print(f"{Fore.MAGENTA}[3]{Style.RESET_ALL} Stop Server")
-            print(f"{Fore.MAGENTA}[4]{Style.RESET_ALL} Restart Server")
-            print(f"{Fore.MAGENTA}[5]{Style.RESET_ALL} View Logs")
-            print(f"{Fore.RED}[0]{Style.RESET_ALL} Back to Main Menu\n")
-            
-            choice = input(f"{Fore.GREEN}Select option: {Style.RESET_ALL}").strip()
-            
-            if choice == '1':
-                self.start_foreground()
-            elif choice == '2':
-                self.start_background()
-            elif choice == '3':
-                self.stop()
-            elif choice == '4':
-                self.restart()
-            elif choice == '5':
-                if self.log_file.exists():
-                    print(f"\n{Fore.CYAN}=== Server Logs ==={Style.RESET_ALL}\n")
-                    with open(self.log_file, 'r') as f:
-                        print(f.read())
-                    input(f"\n{Fore.YELLOW}Press Enter to continue...{Style.RESET_ALL}")
+            own_group = {"start_new_session": True}
+        with open(self.log_file, "a", encoding="utf-8") as log:
+            process = subprocess.Popen(
+                [sys.executable, "-m", "server", "--port", str(self.port), "--data-dir", str(self.data_dir.resolve())],
+                cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                env={**os.environ, "PYTHONUTF8": "1"}, **own_group)
+
+        deadline = time.monotonic() + _START_SECONDS
+        while process.poll() is None and time.monotonic() < deadline:
+            if self.is_running():
+                try:
+                    link = self.new_link()
+                except (OSError, urllib.error.URLError):
+                    pass
                 else:
-                    print(f"{Fore.YELLOW}[!] No log file found{Style.RESET_ALL}")
-            elif choice == '0':
-                break
+                    print(f"{Fore.GREEN}✓ The server is running (process {self.get_pid()}){Style.RESET_ALL}")
+                    self._show_link(link)
+                    return True
+            time.sleep(0.1)
+        if process.poll() is None:
+            process.kill()
+        print(f"{Fore.RED}✗ The server did not start:{Style.RESET_ALL}")
+        print(self.log_file.read_text(encoding="utf-8", errors="replace").strip())
+        return False
+
+    def stop(self) -> bool:
+        info = self._running()
+        if info is None:
+            print(f"{Fore.YELLOW}[!] The server is not running{Style.RESET_ALL}")
+            return False
+        process = info["process"]
+        print(f"{Fore.CYAN}>> Stopping the server (process {process.pid})...{Style.RESET_ALL}")
+        try:
+            helpers = process.children(recursive=True)
+            process.terminate()
+            # The server ends its own scan first. On Windows it cannot, so its helpers are ended here
+            _, left = psutil.wait_procs([process], timeout=_STOP_SECONDS)
+            left += psutil.wait_procs(helpers, timeout=1)[1]
+            for unfinished in left:
+                unfinished.kill()
+            psutil.wait_procs(left, timeout=5)
+        except psutil.NoSuchProcess:
+            pass
+        self.run_file.unlink(missing_ok=True)
+        print(f"{Fore.GREEN}✓ The server has stopped{Style.RESET_ALL}")
+        return True
+
+    def restart(self) -> bool:
+        info = self._running()
+        if info:
+            self.port = info["port"]
+            self.stop()
+        return self.start_background()
+
+    def _already_running(self) -> bool:
+        info = self._running()
+        if info:
+            print(f"{Fore.YELLOW}[!] The server is already running (process {info['pid']}, port {info['port']})"
+                  f"{Style.RESET_ALL}")
+            self._open_dashboard()
+        return info is not None
+
+    def _open_dashboard(self) -> None:
+        try:
+            self._show_link(self.new_link())
+        except (OSError, RuntimeError) as error:
+            print(f"{Fore.RED}[!] No link: {error}{Style.RESET_ALL}")
+
+    def _show_link(self, link: str) -> None:
+        print(f"Open this link in your browser (it works once):\n\n    {link}\n")
+        if self.open_browser:
+            webbrowser.open(self.new_link())
+
+    # --- Menu ---
+
+    def status(self) -> None:
+        info = self._running()
+        if info:
+            process = info["process"]
+            print(f"\n{Fore.GREEN}● Server: RUNNING{Style.RESET_ALL}")
+            print(f"  Process: {process.pid}   Port: {info['port']}   "
+                  f"Up for: {int(time.time() - process.create_time())} s\n")
+        else:
+            print(f"\n{Fore.RED}○ Server: STOPPED{Style.RESET_ALL}\n")
+
+    def show_menu(self) -> None:
+        actions = {
+            "1": ("Open dashboard (new link)", self._open_dashboard),
+            "2": ("Start here (Ctrl+C stops it)", self.start_foreground),
+            "3": ("Start in the background", self.start_background),
+            "4": ("Stop", self.stop),
+            "5": ("Restart in the background", self.restart),
+            "6": ("Show the log", self._show_log),
+        }
+        while True:
+            print(f"\n{Fore.CYAN}{Style.BRIGHT}X-RECON WEB SERVER{Style.RESET_ALL}")
+            self.status()
+            for number, (label, _) in actions.items():
+                print(f"{Fore.MAGENTA}[{number}]{Style.RESET_ALL} {label}")
+            print(f"{Fore.RED}[0]{Style.RESET_ALL} Back to the main menu\n")
+            choice = input(f"{Fore.GREEN}Select option: {Style.RESET_ALL}").strip()
+            if choice == "0":
+                return
+            if choice in actions:
+                actions[choice][1]()
             else:
                 print(f"{Fore.RED}[!] Invalid option{Style.RESET_ALL}")
 
-if __name__ == "__main__":
-    manager = ServerManager()
-    manager.show_menu()
-
-# ============================================================================
-# Wrapper Functions for Easy Importing
-# ============================================================================
-
-def start_server(background=False):
-    """
-    Start the X-Recon web server
-    
-    Args:
-        background (bool): If True, start in background. If False, start in foreground.
-    
-    Returns:
-        bool: True if server started successfully
-    """
-    manager = ServerManager()
-    if background:
-        return manager.start_background()
-    else:
-        return manager.start_foreground()
-
-def stop_server():
-    """Stop the running server"""
-    manager = ServerManager()
-    return manager.stop()
-
-def restart_server():
-    """Restart the server"""
-    manager = ServerManager()
-    return manager.restart()
-
-def get_server_status():
-    """Get server status as string"""
-    manager = ServerManager()
-    if manager.is_running():
-        return f"RUNNING (PID: {manager.get_pid()})"
-    else:
-        return "STOPPED"
+    def _show_log(self) -> None:
+        if self.log_file.exists():
+            print(self.log_file.read_text(encoding="utf-8", errors="replace") or "The log is empty.")
+        else:
+            print(f"{Fore.YELLOW}[!] There is no log yet{Style.RESET_ALL}")

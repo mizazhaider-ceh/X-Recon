@@ -1,0 +1,109 @@
+/* X-Recon - Scan, dialog and settings styles */
+
+[hidden] { display: none !important; }
+
+.stat-card { text-align: center; }
+.stat-value.is-word { font-size: 1.4rem; line-height: 4rem; }
+
+.quick-row { display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; }
+.quick-row .quick-target { flex: 1 1 180px; }
+.quick-row .form-input { margin-bottom: 0; }
+.quick-modules { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.quick-scan-option {
+    display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1rem; cursor: pointer;
+    background: rgba(255, 255, 255, 0.03); border-radius: var(--radius-md);
+}
+
+.scan-status { display: flex; align-items: center; gap: 0.5rem; }
+.status-dot.scanning { background: var(--brand-yellow); box-shadow: 0 0 10px var(--brand-yellow); animation: pulse 1.5s infinite; }
+
+.scan-output {
+    height: 380px; overflow-y: auto; padding: 1.25rem; font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.6;
+    background: #070707; border: 1px solid rgba(0, 243, 255, 0.1); border-radius: var(--radius-md);
+}
+.scan-output .terminal-line { gap: 0.75rem; padding: 0.1rem 0; }
+.scan-output .terminal-msg { white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; }
+.scan-output .terminal-normal .terminal-msg { color: var(--text-main); }
+.scan-progress {
+    min-height: 1.6rem; margin-top: 0.6rem; font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-secondary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.module-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 1rem; }
+.form-group .module-option {
+    display: block; margin: 0; padding: 1rem; cursor: pointer; background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border-subtle); border-radius: var(--radius-md); transition: border-color var(--transition-base);
+}
+.module-option:hover, .module-option:focus-within { border-color: var(--brand-cyan); }
+.module-option.unavailable { opacity: 0.6; cursor: not-allowed; }
+.module-option .module-name { display: block; margin: 0.4rem 0 0.2rem; font-weight: 600; color: var(--text-main); }
+.module-option .module-desc { display: block; font-size: 0.8rem; color: var(--text-secondary); }
+.module-option .module-missing { display: block; margin-top: 0.4rem; font-size: 0.8rem; color: var(--brand-yellow); }
+
+.form-group label, .form-label { color: var(--text-secondary); }
+.hint { margin: 0.4rem 0 0; font-size: 0.8rem; color: var(--text-secondary); }
+.notice {
+    margin-bottom: 1.5rem; padding: 0.9rem 1.1rem; font-size: 0.9rem; color: var(--text-secondary);
+    border: 1px solid rgba(255, 170, 0, 0.35); border-radius: var(--radius-md); background: rgba(255, 170, 0, 0.06);
+}
+.wide { width: 100%; }
+
+dialog.question {
+    max-width: min(30rem, calc(100vw - 2rem)); margin: auto; padding: 1.75rem; color: var(--text-main); background: var(--bg-panel-solid);
+    border: 1px solid var(--border-medium); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+}
+dialog.question::backdrop { background: rgba(0, 0, 0, 0.7); }
+dialog.question h3 { margin-bottom: 0.75rem; font-size: 1.1rem; overflow-wrap: anywhere; }
+dialog.question p { color: var(--text-secondary); font-size: 0.9rem; }
+dialog.question .actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+
+.toast-message {
+    position: fixed; top: 20px; right: 20px; z-index: 1000; max-width: min(26rem, calc(100vw - 40px)); padding: 1rem 1.5rem;
+    background: var(--bg-panel-solid); border: 1px solid var(--border-medium); border-left: 4px solid var(--brand-cyan);
+    border-radius: var(--radius-md); box-shadow: var(--shadow-lg);
+}
+.toast-message.error { border-left-color: var(--brand-red); }
+.toast-message.success { border-left-color: var(--brand-green); }
+
+.settings-row { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.settings-row .form-input { flex: 1 1 220px; margin: 0; }
+.settings-block { margin-bottom: var(--space-lg); }
+.settings-block h3 { margin-bottom: var(--space-lg); }
+.settings-save { margin-bottom: var(--space-lg); }
+.settings-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 1rem; }
+
+.reports-tools { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: space-between; width: 100%; }
+.reports-tools .form-input { width: min(300px, 100%); margin: 0; }
+.report-actions .btn { flex: 1; }
+.empty-note { grid-column: 1 / -1; padding: 2rem; text-align: center; color: var(--text-secondary); }
+
+.chat-privacy { padding: 0.5rem 1rem; font-size: 0.8rem; color: var(--text-secondary); border-bottom: 1px solid var(--border-subtle); }
+.msg-ai .msg-bubble .cmd-box { display: block; width: fit-content; max-width: 100%; margin: 0.5rem 0; overflow-wrap: anywhere; }
+.msg-note { margin-top: 0.4rem; font-size: 0.8rem; color: var(--brand-yellow); }
+
+:is(a, button, input, select):focus-visible { outline: 2px solid var(--brand-cyan); outline-offset: 2px; }
+
+@media (max-width: 768px) {
+    .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; }
+    .stat-card { padding: 0.5rem 0; }
+    .stat-value { font-size: 1.6rem; }
+    .stat-value.is-word { font-size: 0.95rem; line-height: 2.55rem; }
+    .stat-label { font-size: 0.7rem; }
+    .ai-chat-simple { height: 100%; }
+
+    .app-container { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .sidebar { padding: 0.75rem 1rem; gap: 0.6rem; border-right: none; border-bottom: 1px solid var(--surface-border); }
+    .logo { padding-bottom: 0; border: none; }
+    .logo h1 { font-size: 1.1rem; }
+    .logo-version { display: none; }
+    .nav-links { flex-direction: row; justify-content: space-between; gap: 0.25rem; }
+    .nav-link { flex-direction: column; gap: 0.15rem; padding: 0.4rem 0.5rem; font-size: 0.65rem; }
+    .status-indicator { display: none; }
+    .main-content { padding: 1rem; min-width: 0; }
+    .scan-output .terminal-line { flex-wrap: wrap; gap: 0 0.6rem; }
+    .scan-output .terminal-msg { flex-basis: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+}

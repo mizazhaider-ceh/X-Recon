@@ -1,96 +1,37 @@
-/**
- * X-Recon v3.0 - Main Application
- * Application bootstrap and initialization
- */
+/** Starts the page. */
 
-import { router } from './router.js';
-import { appState } from './state.js';
-import { Dashboard } from './components/Dashboard.js';
-import { Scanner } from './components/Scanner.js';
-import { Reports } from './components/Reports.js';
+import { api } from './api.js';
 import { AIChat } from './components/AIChat.js';
+import { Dashboard } from './components/Dashboard.js';
+import { Reports } from './components/Reports.js';
+import { Scanner } from './components/Scanner.js';
 import { Settings } from './components/Settings.js';
+import { router } from './router.js';
+import { scanClient } from './scanClient.js';
+import { applyTheme, removeOldData } from './theme.js';
+import { el } from './ui.js';
 
-class App {
-    constructor() {
-        this.components = {
-            dashboard: new Dashboard(),
-            scanner: new Scanner(),
-            reports: new Reports(),
-            ai: new AIChat(),
-            settings: new Settings()
-        };
-    }
+const CONNECTION = { open: 'System online', closed: 'Connecting...', locked: 'Locked' };
 
-    async init() {
-        console.log('🚀 X-Recon v3.0 Initializing...');
-
-        // Apply saved theme
-        this.applyTheme();
-
-        // Register routes
-        router.register('dashboard', this.components.dashboard);
-        router.register('scanner', this.components.scanner);
-        router.register('reports', this.components.reports);
-        router.register('ai', this.components.ai);
-        router.register('settings', this.components.settings);
-
-        // Set router container
-        const container = document.getElementById('app-content');
-        router.setContainer(container);
-
-        // Setup navigation
-        this.setupNavigation();
-
-        // Subscribe to connection state
-        appState.subscribe('isConnected', (connected) => {
-            this.updateConnectionStatus(connected);
-        });
-
-        console.log('✅ X-Recon v3.0 Ready');
-    }
-
-    setupNavigation() {
-        document.querySelectorAll('.nav-link').forEach(link => {
-            link.addEventListener('click', (e) => {
-                e.preventDefault();
-                const route = link.dataset.route;
-                if (route) {
-                    router.navigate(route);
-                }
-            });
-        });
-    }
-
-    applyTheme() {
-        const theme = appState.getState('theme');
-        document.body.classList.remove('theme-green', 'theme-dark');
-
-        if (theme === 'green') {
-            document.body.classList.add('theme-green');
-        } else if (theme === 'dark') {
-            document.body.classList.add('theme-dark');
-        }
-    }
-
-    updateConnectionStatus(connected) {
-        const statusDot = document.querySelector('.status-dot');
-        const statusText = document.querySelector('.status-indicator span:last-child');
-
-        if (statusDot) {
-            if (connected) {
-                statusDot.classList.add('online');
-                if (statusText) statusText.textContent = 'System Online';
-            } else {
-                statusDot.classList.remove('online');
-                if (statusText) statusText.textContent = 'System Offline';
-            }
-        }
+function showConnection() {
+    const state = scanClient.connection;
+    document.querySelector('.sidebar .status-dot').classList.toggle('online', state === 'open');
+    document.getElementById('connection-text').textContent = CONNECTION[state];
+    if (state === 'locked') {
+        document.getElementById('app-content').replaceChildren(el('div', { class: 'card', role: 'alert' },
+            el('h2', { class: 'page-title' }, 'X-Recon was restarted'),
+            el('p', {}, 'This page belongs to the server that was running before. Open the new link from the terminal to continue.')));
     }
 }
 
-// Initialize app when DOM is ready
-document.addEventListener('DOMContentLoaded', () => {
-    const app = new App();
-    app.init();
-});
+removeOldData();
+applyTheme();
+router.register('dashboard', new Dashboard());
+router.register('scanner', new Scanner());
+router.register('reports', new Reports());
+router.register('ai', new AIChat());
+router.register('settings', new Settings());
+router.start(document.getElementById('app-content'));
+scanClient.listen(change => { if (change.connection) showConnection(); });
+scanClient.connect();
+api.getStatus().then(status => { document.getElementById('version').textContent = `v${status.version} WEB`; }, () => {});

@@ -1,0 +1,19 @@
+# Direct dependencies. requirements.txt is the locked version of this file.
+# Update it with (use a date about a week ago, so that a bad new release has time to be found):
+#   uv pip compile requirements.in --universal --python-version 3.11 --generate-hashes --exclude-newer 2026-12-20 -o requirements.txt
+#   uv pip compile requirements-dev.in --universal --python-version 3.11 --generate-hashes --exclude-newer 2026-12-20 -c requirements.txt -o requirements-dev.txt
+aiohttp
+beautifulsoup4
+colorama
+dnspython
+fastapi
+idna
+psutil
+python-dotenv
+python-nmap<0.8  # 0.8 renames its module, and only installs on Python 3.14
+python-whois
+rich
+tqdm
+uvicorn
+websockets
+yarl
