@@ -42,6 +42,12 @@ def test_a_websocket_library_is_locked():
     assert re.search(r"^websockets==", (ROOT / "requirements.txt").read_text(), re.M)
 
 
+def test_each_package_has_one_version_for_every_python():
+    """Another version for a newer Python once had no `nmap` module, so X-Recon could not start there."""
+    names = re.findall(r"^([a-z0-9-]+)==", (ROOT / "requirements.txt").read_text(), re.M)
+    assert {name for name in names if names.count(name) > 1} <= {"soupsieve"}
+
+
 def test_doctor_reports_a_missing_package_as_fatal(monkeypatch):
     monkeypatch.setattr(doctor, "PACKAGES", {"surely_not_installed": "surely-not-installed"})
     problems = [p for p in doctor.check() if p.name == "surely-not-installed"]

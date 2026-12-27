@@ -131,7 +131,9 @@ class ServerManager:
         try:
             helpers = process.children(recursive=True)
             process.terminate()
-            _, left = psutil.wait_procs([process, *helpers], timeout=_STOP_SECONDS)
+            # The server ends its own scan first. On Windows it cannot, so its helpers are ended here
+            _, left = psutil.wait_procs([process], timeout=_STOP_SECONDS)
+            left += psutil.wait_procs(helpers, timeout=1)[1]
             for unfinished in left:
                 unfinished.kill()
             psutil.wait_procs(left, timeout=5)
