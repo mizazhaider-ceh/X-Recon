@@ -11,7 +11,7 @@ from tqdm.asyncio import tqdm
 
 from modules import banners
 from modules.report import Section, save_report
-from modules.utils import domain_of, run, user_agent
+from modules.utils import domain_of, read_up_to, run, user_agent
 
 init(autoreset=True)
 
@@ -57,7 +57,7 @@ async def fetch(session, url) -> str | None:
         async with session.get(url) as answer:
             if answer.status != 200:
                 return None
-            return (await answer.content.read(_LARGEST_PAGE)).decode("utf-8", "ignore")
+            return (await read_up_to(answer.content, _LARGEST_PAGE)).decode("utf-8", "ignore")
     except (aiohttp.ClientError, TimeoutError, OSError, ValueError):
         return None
 

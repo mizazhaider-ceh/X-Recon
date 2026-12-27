@@ -84,6 +84,13 @@ class WebLab:
             if path == "admin":
                 return web.Response(status=302, headers={"Location": "/admin/"})
             return web.Response(status=302, headers={"Location": f"/login?next=/{site}/{path}"})
+        if site == "pieces":          # sends its pages in slow pieces, "not found" pages too
+            answer = web.StreamResponse()
+            await answer.prepare(request)
+            await answer.write(b"x" * 100)
+            await asyncio.sleep(0.05)
+            await answer.write(b" Write to info@example.com " + b"y" * (5000 if path == "admin" else 100))
+            return answer
         if site == "busy":
             return web.Response(status=429, headers={"Retry-After": "0"})
         return web.Response(status=404)

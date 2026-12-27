@@ -133,6 +133,18 @@ def test_pages_that_only_look_found_are_hidden(website):
     assert found == {"admin": (200, "")} and result.hidden == 3
 
 
+def test_pages_that_arrive_in_pieces_are_read_whole(website):
+    result, found = look(website, "pieces", ["admin", "missing"])
+    assert list(found) == ["admin"] and result.hidden == 1
+
+
+def test_emails_in_a_page_that_arrives_in_pieces(website):
+    async def go():
+        async with dir_bruteforcer.new_session() as session:
+            return await email_harvester.fetch(session, f"http://127.0.0.1:{website.port}/pieces/contact")
+    assert email_harvester.find_emails(asyncio.run(go()), "example.com") == {"info@example.com"}
+
+
 def test_a_site_that_sends_everything_to_the_login_page(website):
     result, found = look(website, "sendlogin", ["admin", "a", "backup"])
     assert list(found) == ["admin"] and result.hidden == 2

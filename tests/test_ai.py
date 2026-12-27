@@ -95,7 +95,7 @@ def test_an_answer_can_be_cancelled(dashboard, provider):
 
 @pytest.mark.parametrize("mode, words", [
     ("wrong_key", "key"), ("gemini_key", "key"), ("limit", "limit"), ("no_model", "model"), ("broken", "500"),
-    ("error_inside", "Provider disconnected"), ("drops", "broke off"), ("empty", ""), ("redirect", ""),
+    ("error_inside", "Provider disconnected"), ("drops", "broke off"), ("empty", ""), ("redirect", ""), ("ok_but_error", "Model is loading"),
 ])
 def test_each_problem_has_its_own_words_and_the_chat_stays_usable(dashboard, provider, mode, words):
     provider.mode = mode

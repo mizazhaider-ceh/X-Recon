@@ -20,7 +20,7 @@ from modules import banners
 from modules.report import ROOT, Link, Section, Tag, save_report
 from modules.targets import Target, parse_target
 from modules.text import clean_text
-from modules.utils import run, user_agent
+from modules.utils import read_up_to, run, user_agent
 
 init(autoreset=True)
 
@@ -104,7 +104,7 @@ async def ask(session, base, path, method) -> Page:
         location = answer.headers.get("Location", "") if 300 <= answer.status < 400 else ""
         size = None
         if method == "GET":
-            body = await answer.content.read(_BODY_READ)
+            body = await read_up_to(answer.content, _BODY_READ)
             size = len(body.replace(path.encode(), b""))
         return Page(path, answer.status, size, clean_text(location, 300))
 

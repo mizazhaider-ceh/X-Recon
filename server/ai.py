@@ -6,6 +6,7 @@ import json
 
 import aiohttp
 
+from modules.utils import read_up_to
 from server.events import Watchers
 from server.providers import PROVIDERS, Provider
 from server.settings import Settings
@@ -66,7 +67,10 @@ class AiClient:
         timeout = aiohttp.ClientTimeout(total=None, sock_connect=15, sock_read=120)
         async with self._request(provider, "POST", "/chat/completions", timeout, body) as answer:
             if "json" in answer.headers.get("Content-Type", ""):
-                yield _whole_answer(await answer.json(content_type=None))
+                body = await answer.json(content_type=None)
+                if isinstance(body, dict) and body.get("error"):
+                    raise AiError(f"{provider.name} stopped: {self._clean(provider, _error_text(body))}")
+                yield _whole_answer(body)
                 return
             complete = False
             async for data in _server_events(answer.content):
@@ -136,7 +140,7 @@ class _Request:
             answer = await self.session.request(self.method, provider.base_url(settings) + self.path, headers=headers,
                                                 json=self.body, allow_redirects=False)
             if answer.status != 200:
-                raw = await answer.content.read(_LONGEST_ERROR_BODY)
+                raw = await read_up_to(answer.content, _LONGEST_ERROR_BODY)
                 text = raw.decode("utf-8", "replace")
                 try:
                     text = _error_text(json.loads(text))

@@ -108,6 +108,15 @@ def user_agent() -> str:
     return (os.environ.get("XRECON_USER_AGENT") or dotenv_values(ROOT / ".env").get("XRECON_USER_AGENT") or _BROWSER).strip()
 
 
+async def read_up_to(content, limit: int) -> bytes:
+    """The start of a web page. `content.read(limit)` alone stops at the first piece that arrives."""
+    parts, size = [], 0
+    while size < limit and (part := await content.read(limit - size)):
+        parts.append(part)
+        size += len(part)
+    return b"".join(parts)
+
+
 # --- Running a module ---
 def run(main) -> None:
     """Run a module's `main(arguments)` and end with its exit code.

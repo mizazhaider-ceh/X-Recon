@@ -31,6 +31,8 @@ class FakeProvider:
             return web.json_response({"error": {"message": message}}, status=status, headers={"Location": "http://127.0.0.1:1/"})
         if self.mode == "plain_json":
             return web.json_response({"choices": [{"message": {"content": "whole answer"}, "finish_reason": "stop"}]})
+        if self.mode == "ok_but_error":
+            return web.json_response({"error": {"message": "Model is loading"}})
         answer = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
         await answer.prepare(request)
 

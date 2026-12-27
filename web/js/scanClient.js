@@ -47,7 +47,8 @@ class ScanClient {
         const lines = this.store.apply(message);
         if (message.type === 'hello') this.socket.send(this.store.catchUp());
         this._tell({ lines, reset: before.run !== this.store.run });
-        if (message.type === 'state' && message.state === 'running' && window.location.hash === '#scanner') {
+        if (message.type === 'state' && message.state === 'running' && this.request && window.location.hash === '#scanner') {
+            this.request = null;
             window.location.hash = '#dashboard';
         }
     }
