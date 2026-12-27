@@ -39,7 +39,8 @@ def test_every_picture_is_used_and_described():
 
 
 def test_every_module_and_command_is_real():
-    assert set(re.findall(r"python -m modules\.(\w+)", TEXT)) == set(catalog.MODULES)
+    assert set(re.findall(r"^\| .+ \| `(\w+)` \|$", TEXT, re.M)) == set(catalog.MODULES)
+    assert set(re.findall(r"python -m modules\.(\w+)", TEXT)) <= set(catalog.MODULES)
     for mode in MODES:
         assert f"`{mode}`" in TEXT
 

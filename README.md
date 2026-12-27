@@ -2,7 +2,7 @@
 
 <img src="docs/images/banner.svg" alt="X-Recon: recon for bug hunters, in one private dashboard" width="100%">
 
-<br><br>
+<br>
 
 ![Version](https://img.shields.io/badge/version-3.3.0-00f3ff?style=flat-square&labelColor=0d1420)
 ![Python](https://img.shields.io/badge/python-3.11+-00f3ff?style=flat-square&labelColor=0d1420&logo=python&logoColor=white)
@@ -39,9 +39,9 @@ X-Recon prints a link and opens it in your browser. The link works once, so nobo
 
 **On Windows**, download the project and double-click `start.bat`. It sets everything up.
 
-## 💡 Why hunters like it
+## 💡 Why X-Recon
 
-| | |
+| What you get | How it helps |
 | :-- | :-- |
 | 🎯 **Fewer false finds** | It spots domains that answer to every name, and pages that only pretend to exist |
 | ⏹️ **Stop means stop** | One click ends the scan and every program it started, nmap too |
@@ -52,18 +52,28 @@ X-Recon prints a link and opens it in your browser. The link works once, so nobo
 
 ## 🔍 Modules
 
-| Module | What it finds | Start it from the terminal |
+| Module | What it finds | Name in the terminal |
 | :-- | :-- | :-- |
-| 🚀 **Port scan** | Open ports among the 100 most common TCP ports | `python -m modules.port_scanner example.com` |
-| 🔍 **Service detect** | What common services say when you connect | `python -m modules.service_detector example.com` |
-| 🌐 **Subdomain finder** | Subdomains, from 5,000 common names | `python -m modules.subdomain_scanner example.com` |
-| 📂 **Directory finder** | Common web paths, with closed doors (401, 403) and redirects | `python -m modules.dir_bruteforcer https://example.com` |
-| 📧 **Email finder** | Public email addresses, through web search | `python -m modules.email_harvester example.com` |
-| 🛡️ **CVE lookup** | Known flaws by software name, with a mark on those that attackers use | `python -m modules.cve_lookup "openssh 7.2"` |
-| 🧠 **WHOIS and DNS** | Domain records and registration details | `python -m modules.dns_scanner example.com` |
-| 🕸️ **nmap** | A quick nmap scan. The terminal also has `fast`, `intense`, `udp` and `vuln` | `python -m modules.nmap_scanner example.com fast` |
+| 🚀 **Port scan** | Open ports among the 100 most common TCP ports | `port_scanner` |
+| 🔍 **Service detect** | What common services say when you connect | `service_detector` |
+| 🌐 **Subdomain finder** | Subdomains, from 5,000 common names | `subdomain_scanner` |
+| 📂 **Directory finder** | Common web paths, with closed doors (401, 403) and redirects | `dir_bruteforcer` |
+| 📧 **Email finder** | Public email addresses, through web search | `email_harvester` |
+| 🛡️ **CVE lookup** | Known flaws by software name, with a mark on those that attackers use | `cve_lookup` |
+| 🧠 **WHOIS and DNS** | Domain records and registration details | `dns_scanner` |
+| 🕸️ **nmap** | What nmap sees in a quick scan | `nmap_scanner` |
 
-Prefer a menu? Run `python main.py`. It has every module, and also a password list generator.
+Tick them in the dashboard, or use the terminal:
+
+```bash
+python main.py                                      # the menu, with every tool
+python -m modules.port_scanner example.com          # one module directly
+python -m modules.dir_bruteforcer https://example.com
+python -m modules.cve_lookup "openssh 7.2" "nginx 1.18"
+python -m modules.nmap_scanner example.com intense
+```
+
+nmap knows four kinds of scan: `fast`, `intense`, `udp` and `vuln`. The menu also has a password list generator.
 
 <details>
 <summary><b>See the menu and a scan in the terminal</b></summary>
