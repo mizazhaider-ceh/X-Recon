@@ -231,14 +231,16 @@ class ScanRunner:
 
     async def _read(self, job: Job, module: Module, stream: asyncio.StreamReader, name: str) -> None:
         reader = LineReader()
-        shown = 0.0
+        shown, in_progress = 0.0, False
         while data := await stream.read(65536):
             for kind, text in reader.feed(data):
                 if kind == "line":
-                    self._output(job, module, text, name)
+                    # The last state of a progress bar is not an error, although it comes from the error output
+                    self._output(job, module, text, "normal" if in_progress else name)
                 elif time.monotonic() - shown >= _PROGRESS_EVERY:
                     shown = time.monotonic()
                     self.watchers.send({"type": "progress", "scan": job.number, "module": module.id, "text": text})
+                in_progress = kind == "progress"
             await asyncio.sleep(0)  # let the server answer others between two chunks
         for _, text in reader.finish():
             self._output(job, module, text, name)

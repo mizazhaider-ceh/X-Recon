@@ -87,6 +87,15 @@ def test_a_chatty_module_finishes():
     assert results(events) == {"chatty": "done"}
 
 
+def test_a_finished_progress_bar_is_not_an_error():
+    """Progress bars are written to the error output, but only real errors may turn red."""
+    events, _ = scan(["chatty"])
+    bar = next(event for event in events if event["type"] == "output" and event["text"].startswith("progress"))
+    assert bar["stream"] == "normal"
+    events, _ = scan(["asks"])
+    assert any(event["stream"] == "error" for event in events if event["type"] == "output")
+
+
 def test_progress_is_limited_and_not_stored():
     events, runner = scan(["chatty"])
     progress = [event for event in events if event["type"] == "progress"]

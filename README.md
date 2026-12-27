@@ -1,381 +1,251 @@
-# 🔥 X-Recon
-
 <div align="center">
 
-![X-Recon Banner](https://img.shields.io/badge/X--Recon-v3.3-00f3ff?style=for-the-badge&logo=hackaday&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.11+-3776ab?style=for-the-badge&logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
-![AI Powered](https://img.shields.io/badge/AI-Your%20choice-ff6b6b?style=for-the-badge&logo=openai&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
+<img src="docs/images/banner.svg" alt="X-Recon: recon for bug hunters, in one private dashboard" width="100%">
 
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=28&duration=4000&pause=1000&color=00F3FF&center=true&vCenter=true&width=600&lines=Elite+Cybersecurity+Reconnaissance;CLI+%2B+AI+%2B+Web+Dashboard;Built+by+a+Security+Engineer;For+Pentesters+%26+Bug+Hunters" alt="Typing SVG" />
+<br><br>
 
-### **🛡️ Elite Cybersecurity Reconnaissance Toolkit**
+![Version](https://img.shields.io/badge/version-3.3.0-00f3ff?style=flat-square&labelColor=0d1420)
+![Python](https://img.shields.io/badge/python-3.11+-00f3ff?style=flat-square&labelColor=0d1420&logo=python&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-00ff9d?style=flat-square&labelColor=0d1420)
+![Stars](https://img.shields.io/github/stars/mizazhaider-ceh/X-Recon?style=flat-square&labelColor=0d1420&color=bd5cff)
 
-*Recon modules, a live web dashboard and an AI assistant with the provider you choose*
-
-**Created with ❤️ by [Muhammad Izaz Haider](https://linkedin.com/in/muhammad-izaz-haider-091639314)**
-
-[🚀 Quick Start](#-quick-start) • [✨ Features](#-features) • [📸 Screenshots](#-screenshots) • [🔧 Installation](#-installation) • [👤 About Me](#-the-story-behind-x-recon)
-
----
-
-![Stars](https://img.shields.io/github/stars/mizazhaider-ceh/X-Recon?style=social)
-![Forks](https://img.shields.io/github/forks/mizazhaider-ceh/X-Recon?style=social)
-![Issues](https://img.shields.io/github/issues/mizazhaider-ceh/X-Recon)
+**[Quick start](#-quick-start)** · **[Modules](#-modules)** · **[Screenshots](#-screenshots)** · **[AI assistant](#-ai-assistant)** · **[Help](#-help)** · **[The story](#-the-story-behind-x-recon)**
 
 </div>
 
----
-
-## 🎯 What is X-Recon?
+**X-Recon** puts the first hour of a bug hunt in one place. Enter a target, choose what to check, and watch the results come in. Every scan ends in a clean report. It runs on your own computer, and only you can open it.
 
 <div align="center">
 
-**X-Recon** is an all-in-one cybersecurity reconnaissance toolkit designed for security professionals, penetration testers, and bug bounty hunters. It combines powerful scanning modules with an AI assistant and a cyberpunk-themed web interface.
+<img src="docs/images/demo.gif" alt="A scan from start to finish: choose modules, confirm permission, follow the live output, open the report" width="100%">
+
+<sub>A real scan of a practice lab on one computer.</sub>
 
 </div>
 
-<div align="center">
-<table>
-<tr>
-<td align="center" width="50%">
-
-### 🔥 The Evolution
-
-```
-v1.0 → CLI Tools Only
-v2.0 → CLI + AI Integration  
-v3.0 → CLI + AI + Web Dashboard ← You are here!
-```
-
-</td>
-<td align="center" width="50%">
-
-### 💡 Why X-Recon?
-
-🚀 **All-in-One** - No switching between tools<br>
-🤖 **AI assistant** - Gemini, Groq, OpenRouter, Ollama or your own key<br>
-🌐 **Web Interface** - Modern, real-time dashboard<br>
-🔒 **Private** - Runs on your computer, for you only
-
-</td>
-</tr>
-</table>
-</div>
-
----
-
-## 🚀 Quick Start
+## 🚀 Quick start
 
 You need **Python 3.11 or newer**.
 
 ```bash
 git clone https://github.com/mizazhaider-ceh/X-Recon.git
 cd X-Recon
-
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
+python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-
 python main.py web
 ```
 
-X-Recon prints a link and opens it in your browser. **The link works once**, so nobody else can use your dashboard.
+X-Recon prints a link and opens it in your browser. The link works once, so nobody else can use your dashboard.
 
-On Windows you can also double-click `start.bat`. It does all of this for you.
+**On Windows**, download the project and double-click `start.bat`. It sets everything up.
 
-| Command | What it does |
-|:--|:--|
-| `python main.py` | The menu with all tools |
-| `python main.py web` | The web dashboard. Add `--port 8001` or `--no-browser` if you like |
-| `python main.py doctor` | Checks that everything is installed |
-| `python setup_ai.py` | Chooses the AI provider and saves its key |
+## 💡 Why hunters like it
 
----
+| | |
+| :-- | :-- |
+| 🎯 **Fewer false finds** | It spots domains that answer to every name, and pages that only pretend to exist |
+| ⏹️ **Stop means stop** | One click ends the scan and every program it started, nmap too |
+| 🐢 **Gentle where it counts** | The directory finder sends 10 requests a second, and you can go lower for strict programmes |
+| 📡 **Close the tab, keep the scan** | Come back later and see exactly what you missed |
+| 🔒 **Private by design** | No account and no cloud. Other websites cannot reach your dashboard or your reports |
+| 🤖 **AI on your terms** | Fully local with Ollama, free with Gemini, Groq or OpenRouter, or with your own paid key |
 
-## 📁 Project Structure
+## 🔍 Modules
 
-```
-X-Recon/
-├── main.py                 # Menu and command line
-├── setup_ai.py             # Choose an AI provider
-├── server/                 # The web server
-│   ├── server.py           # Routes and sockets
-│   ├── access.py           # Who may use the dashboard
-│   ├── runner.py           # Starts, follows and stops scans
-│   ├── catalog.py          # The modules that the dashboard may start
-│   ├── ai.py               # The AI chat
-│   └── ...
-├── modules/                # One file for each scan module
-├── web/                    # The page: plain HTML, CSS and JavaScript
-├── data/
-│   ├── wordlists/          # Names and paths to try
-│   └── results/            # Your reports
-└── tests/
-```
+| Module | What it finds | Start it from the terminal |
+| :-- | :-- | :-- |
+| 🚀 **Port scan** | Open ports among the 100 most common TCP ports | `python -m modules.port_scanner example.com` |
+| 🔍 **Service detect** | What common services say when you connect | `python -m modules.service_detector example.com` |
+| 🌐 **Subdomain finder** | Subdomains, from 5,000 common names | `python -m modules.subdomain_scanner example.com` |
+| 📂 **Directory finder** | Common web paths, with closed doors (401, 403) and redirects | `python -m modules.dir_bruteforcer https://example.com` |
+| 📧 **Email finder** | Public email addresses, through web search | `python -m modules.email_harvester example.com` |
+| 🛡️ **CVE lookup** | Known flaws by software name, with a mark on those that attackers use | `python -m modules.cve_lookup "openssh 7.2"` |
+| 🧠 **WHOIS and DNS** | Domain records and registration details | `python -m modules.dns_scanner example.com` |
+| 🕸️ **nmap** | A quick nmap scan. The terminal also has `fast`, `intense`, `udp` and `vuln` | `python -m modules.nmap_scanner example.com fast` |
 
----
+Prefer a menu? Run `python main.py`. It has every module, and also a password list generator.
 
-## ✨ Features
-
-<div align="center">
-<table>
-<tr>
-<td align="left" valign="top" width="50%">
-
-### 🌐 Web Dashboard
-
-✅ **Live output** - Follow each module while it runs<br>
-✅ **A stop button that stops** - Also helper programs such as nmap<br>
-✅ **Close the page, keep the scan** - Come back and see what you missed<br>
-✅ **Asks first** - Confirms permission for each new target<br>
-✅ **For you only** - Other websites cannot reach it
-
-</td>
-<td align="left" valign="top" width="50%">
-
-### 🤖 AI Assistant (X-AI)
-
-✅ **Your choice** - Gemini, Groq, OpenRouter, Cerebras or a paid key<br>
-✅ **Or fully local** - Ollama on your own computer<br>
-✅ **Honest** - Shows who receives what you type<br>
-✅ **Commands and code** - Clearly marked in the answer<br>
-✅ **Export** - Save the chat as a file
-
-X-AI cannot see your scans. Paste a result to ask about it.
-
-</td>
-</tr>
-</table>
-</div>
-
+<details>
+<summary><b>See the menu and a scan in the terminal</b></summary>
 <br>
 
-### 🔍 Reconnaissance Modules
+<img src="screenshots/cli-main-menu.png" alt="The X-Recon menu in the terminal" width="49%"> <img src="screenshots/cli-scanning.png" alt="A directory scan in the terminal" width="49%">
 
-<div align="center">
-
-| Module | What it does | Good to know |
-|:------:|:-----------:|:-----:|
-| 🚀 **Port scan** | Checks the 100 most common TCP ports | All ports from the menu |
-| 🔎 **Service detect** | Reads the greeting of common services | |
-| 🌐 **Subdomain finder** | Tries 5,000 common names | Spots domains that answer to everything |
-| 📁 **Directory finder** | Looks for common web paths | 10 requests a second, adjustable |
-| 📧 **Email finder** | Finds public addresses through web search | |
-| 🛡️ **CVE lookup** | Searches known flaws by software name | NVD, or Vulners with a key |
-| 🧬 **WHOIS and DNS** | Records and registration details | |
-| 🔧 **nmap** | Quick scan; more kinds from the menu | Needs nmap |
-
-</div>
-
----
+</details>
 
 ## 📸 Screenshots
 
-<div align="center">
+<table>
+<tr>
+<td width="50%"><img src="screenshots/web-scanner.png" alt="The scan page with a target and eight modules"><br><b>Choose</b> a target and the modules</td>
+<td width="50%"><img src="screenshots/web-dashboard.png" alt="The dashboard with live scan output"><br><b>Follow</b> every module live</td>
+</tr>
+<tr>
+<td width="50%"><img src="screenshots/web-reports.png" alt="The list of saved reports"><br><b>Keep</b> each result as a report</td>
+<td width="50%"><img src="screenshots/web-report.png" alt="A directory report with status codes and paths"><br><b>Share</b> one file that works anywhere</td>
+</tr>
+</table>
 
-### 🖥️ CLI Interface
+## 🧭 How it works
 
-</div>
-
-<details>
-<summary><b>💻 Main Menu - Command Center</b></summary>
-<br>
-<div align="center">
-
-![CLI Main Menu](screenshots/cli-main-menu.png)
-
-</div>
-
-</details>
-
-<details>
-<summary><b>🔍 Scanning in Action</b></summary>
-<br>
-<div align="center">
-
-![CLI Scanning](screenshots/cli-scanning.png)
-
-</div>
-
-</details>
-
-<div align="center">
-
-### 🌐 Web Dashboard
-
-</div>
-
-<details>
-<summary><b>📊 Dashboard - Command Center</b></summary>
-<br>
-<div align="center">
-
-![Web Dashboard](screenshots/web-dashboard.png)
-
-</div>
-
-</details>
-
-<details>
-<summary><b>🎯 Scanner - Multi-Module</b></summary>
-<br>
-<div align="center">
-
-![Web Scanner](screenshots/web-scanner.png)
-
-</div>
-
-</details>
-
-<details>
-<summary><b>🤖 AI Assistant - X-AI</b></summary>
-<br>
-<div align="center">
-
-![Web AI Chat](screenshots/web-ai-chat.png)
-
-</div>
-
-</details>
-
-<details>
-<summary><b>📋 Reports - Professional Output</b></summary>
-<br>
-<div align="center">
-
-![Web Reports](screenshots/web-reports.png)
-
-</div>
-
-</details>
-
----
-
-## 🔧 Installation
-
-The [quick start](#-quick-start) is all you need. Optional extras:
-
-- **nmap**, for the nmap scan: `sudo apt install nmap`, or [nmap.org/download](https://nmap.org/download.html)
-- **An AI provider**, for the chat: run `python setup_ai.py`
-
-| Provider | Key | Good to know |
-|:--|:--|:--|
-| Ollama | None | Runs on your own computer. Best for client work |
-| Google Gemini | [Free or paid](https://aistudio.google.com/apikey) | Free prompts may be used to improve Google's products |
-| Groq | [Free or paid](https://console.groq.com/keys) | Daily limits |
-| OpenRouter | [Free or paid](https://openrouter.ai/settings/keys) | Many models with one key; names ending in `:free` cost nothing |
-| Cerebras | [cloud.cerebras.ai](https://cloud.cerebras.ai/) | Check whether your account can still use it |
-| Any other | Your own | Any service with OpenAI-style requests |
-
-Free limits change often, so check the provider's page.
-
----
-
-## 🎯 Usage
-
-### Web dashboard
-
-1. Run `python main.py web` and open the link.
-2. Go to **Start Scan**, enter a target and choose modules.
-3. Confirm that you may test this target.
-4. Follow the output on the **Dashboard**, and open the results under **Reports**.
-
-Need a new link, for example for another browser? Run `python main.py`, choose `SERVER`, then `Open dashboard`.
-
-### Command line
-
-Choose a tool by its number in the menu, or start a module directly:
-
-```bash
-python -m modules.port_scanner example.com
-python -m modules.dir_bruteforcer https://example.com
-python -m modules.cve_lookup "openssh 7.2" "nginx 1.18"
+```mermaid
+flowchart LR
+    A[Target] --> B{Do you have<br/>permission?}
+    B -- No --> C[Nothing starts]
+    B -- Yes --> D[Scan runner]
+    D --> E[Ports and services]
+    D --> F[Subdomains and DNS]
+    D --> G[Paths, emails, nmap]
+    E & F & G --> H[Live output]
+    E & F & G --> I[HTML reports on<br/>your computer]
 ```
 
-A module ends with exit code 0 when it is done, and with 1 when it failed.
+Modules run one after another. Each has a time limit, and a module that fails is shown as failed, never as "nothing found".
 
----
+## 🤖 AI assistant
 
-## 📊 Reports
+Ask about a command, a finding or a report. X-AI answers in the dashboard or the terminal. Choose who answers with one command:
 
-Each scan saves an HTML report in `data/results/`. A report is one file without scripts or outside parts, so you can keep or share it.
+```bash
+python setup_ai.py
+```
 
----
+| Provider | Cost | Good to know |
+| :-- | :-- | :-- |
+| **Ollama** | Free | Runs on your computer, so nothing leaves it. Best for client work |
+| **Google Gemini** | [Free or paid](https://aistudio.google.com/apikey) | Google may use free prompts to improve its products |
+| **Groq** | [Free or paid](https://console.groq.com/keys) | Daily limits on the free plan |
+| **OpenRouter** | [Free or paid](https://openrouter.ai/settings/keys) | Many models with one key. Names that end in `:free` cost nothing |
+| **Cerebras** | [See its site](https://cloud.cerebras.ai/) | Check whether your account can still use it |
+| **Any other** | Your own key | Any service with OpenAI-style requests |
 
-## ⚙️ Configuration
+Free plans change often, so check the provider's page.
 
-Copy `.env.example` to `.env` and fill in only what you use.
+> [!NOTE]
+> X-AI cannot see your scans. Paste a result to ask about it, and remember that an online provider then receives it.
 
-| Name | What it is for |
-|:--|:--|
-| `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CEREBRAS_API_KEY` | AI providers |
+<details>
+<summary><b>See the chat</b></summary>
+<br>
+
+<img src="screenshots/web-ai-chat.png" alt="The AI chat explaining what to do with an open .git folder" width="100%">
+
+<sub>An example conversation. Your answers depend on the model you choose.</sub>
+
+</details>
+
+## ⚙️ Settings
+
+The **Settings** page holds the AI model, the speed of the directory finder and the time limit for each module.
+
+Keys go in a file called `.env`. Copy `.env.example` and fill in only what you use:
+
+| Name | What it does |
+| :-- | :-- |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CEREBRAS_API_KEY` | AI providers. `setup_ai.py` can fill these in |
 | `XRECON_AI_BASE_URL`, `XRECON_AI_API_KEY` | Any other AI service |
-| `NVD_API_KEY` | Free. Makes the CVE lookup faster |
-| `VULNERS_API_KEY` | Uses Vulners for the CVE lookup instead of NVD |
-| `XRECON_USER_AGENT` | The user agent that a bug bounty programme asks for |
+| `XRECON_USER_AGENT` | The user agent that a programme asks for, used by the directory and email finders |
+| `NVD_API_KEY` | [Free](https://nvd.nist.gov/developers/request-an-api-key). Makes several CVE lookups in a row much faster |
+| `VULNERS_API_KEY` | Uses Vulners for CVE lookups instead of NVD |
 
-The model, the speed of the directory finder and the time limit are on the **Settings** page.
+To try more web paths, put your own list in `data/wordlists/common_directories.txt`, one path on each line.
 
----
+## 🛡️ Hunt safely
 
-## 🛡️ Before you scan
+> [!WARNING]
+> Scan only what you own, or what a programme puts in scope. Testing systems without permission can be illegal.
 
-✅ **Only with permission** - Scan what you own, or what a programme puts in scope  
-✅ **Read the programme rules** - Some forbid scanners. X-Recon does not know these rules  
-✅ **Follow the speed limit** - The directory finder has a setting for it; port and subdomain scans open many connections at once  
-✅ **Check before you report** - A result is a lead, not a proven bug  
+- **Read the programme rules first.** Some forbid scanners. X-Recon does not know these rules, so it asks you to confirm each new target.
+- **Watch the speed limit.** Only the directory finder has a speed setting. The port scan opens many connections at once.
+- **Check before you report.** A result is a lead, not a proven bug.
 
-Found a problem in X-Recon itself? See [SECURITY.md](SECURITY.md).
+### When to use something else
 
----
+X-Recon is for a fast first look. For deep work, use a specialist: [subfinder](https://github.com/projectdiscovery/subfinder) for passive subdomains, [ffuf](https://github.com/ffuf/ffuf) for large word lists, and [nuclei](https://github.com/projectdiscovery/nuclei) for checking known flaws.
 
-## 🔧 Development
+## 🆘 Help
+
+Start with `python main.py doctor`. It tells you what is missing and how to get it.
+
+<details>
+<summary><b>The page says "Open X-Recon from the terminal"</b></summary>
+<br>
+
+Each link works once, and only until X-Recon restarts. For a new link, run `python main.py` in a second terminal, choose `SERVER`, then `Open dashboard`.
+
+</details>
+
+<details>
+<summary><b>Port 8000 is in use</b></summary>
+<br>
+
+Choose another one: `python main.py web --port 8001`
+
+</details>
+
+<details>
+<summary><b>Kali or Debian cannot create the virtual environment</b></summary>
+<br>
+
+Install the missing part with `sudo apt install python3-venv`, then try again.
+
+</details>
+
+<details>
+<summary><b>The nmap card is grey</b></summary>
+<br>
+
+nmap is not installed. Use `sudo apt install nmap`, or get it from [nmap.org](https://nmap.org/download.html). Then reload the page.
+
+</details>
+
+<details>
+<summary><b>The email finder fails</b></summary>
+<br>
+
+It depends on a search engine that sometimes blocks automatic searches. Wait a while and try again.
+
+</details>
+
+Something else? [Open an issue](https://github.com/mizazhaider-ceh/X-Recon/issues). For a security problem, follow [SECURITY.md](SECURITY.md) instead.
+
+## 🔧 Contribute
+
+Fixes, ideas and new modules are welcome.
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest          # the page tests need Chrome and Node, and are skipped without them
+python -m pytest
 ruff check .
 ```
 
-The tests use small servers on your own computer. They never scan an outside target.
+The tests use small servers on your own computer and never scan an outside target. The page tests need Chrome and Node.
 
-### Add a module
+**To add a module:**
 
-1. Create `modules/your_module.py` with a `main(arguments)` that returns 0 or 1, and end the file with `run(main)`. `modules/port_scanner.py` is a good example.
-2. Save results with `save_report()` from `modules/report.py`. It escapes everything for you.
-3. Add one line to `MODULES` in `server/catalog.py`. The dashboard shows it by itself.
+1. Copy the shape of `modules/port_scanner.py`: a `main(arguments)` that returns 0 when it worked and 1 when it failed.
+2. Save results with `save_report()`. It makes every value safe to show.
+3. Add one entry to `MODULES` in `server/catalog.py`. The dashboard then shows it by itself.
 
-### Built with
+<details>
+<summary><b>Where everything is</b></summary>
 
-- **Server**: Python 3.11+, FastAPI, WebSockets
-- **Page**: plain JavaScript, HTML and CSS. No build step
-- **Word list**: [SecLists](https://github.com/danielmiessler/SecLists). **Port list**: [naabu](https://github.com/projectdiscovery/naabu). Both MIT
+```
+main.py, setup_ai.py    Menu, command line and AI set-up
+modules/                One file for each scan module
+server/                 The web server
+  access.py             Who may use the dashboard
+  runner.py             Starts, follows and stops scans
+  catalog.py            The modules that the dashboard shows
+  ai.py                 The AI chat
+web/                    The page: plain HTML, CSS and JavaScript
+data/results/           Your reports
+data/wordlists/         Names and paths to try
+```
 
----
+</details>
 
-## 📝 Changelog
-
-See [CHANGELOG.md](CHANGELOG.md). Newest version: **3.3.0**, which repairs the dashboard, the scanners and the AI chat.
-
----
-
-## 🤝 Contributing
-
-Contributions welcome! Please:
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Submit a pull request
-
----
-
-## 📄 License
-
-MIT License. See [LICENSE](LICENSE).
-
----
+See what is new in the [changelog](CHANGELOG.md).
 
 ## 👤 The Story Behind X-Recon
 
@@ -398,6 +268,7 @@ MIT License. See [LICENSE](LICENSE).
 | **v1.0** | CLI scanning modules | Learn by building |
 | **v2.0** | Added AI assistant | Smart analysis needed |
 | **v3.0** | Full web dashboard | Professional workflow |
+| **v3.3** | Private access, real stop, correct results, any AI provider | Tools you can trust |
 
 </div>
 
@@ -457,14 +328,16 @@ I'm always open to collaboration! Whether you want to:
 
 </div>
 
+## 📄 License and thanks
+
+[MIT](LICENSE). The subdomain list comes from [SecLists](https://github.com/danielmiessler/SecLists), and the port list from [naabu](https://github.com/projectdiscovery/naabu). Both are MIT too. The fonts are Orbitron and JetBrains Mono, under the [Open Font License](web/fonts).
+
 ---
 
 
 <div align="center">
 
 ### ⭐ Star this repo if you find it useful!
-
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=500&size=24&duration=3000&pause=1000&color=00FF9D&center=true&vCenter=true&width=500&lines=X-Recon+v3.0;Reconnaissance+Redefined;Built+with+%E2%9D%A4%EF%B8%8F+in+Belgium" alt="Footer" />
 
 **Made with ❤️ by Muhammad Izaz Haider**
 
