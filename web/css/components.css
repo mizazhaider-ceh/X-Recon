@@ -1,5 +1,5 @@
 /* ============================================
-   X-Recon v3.0 - Component Styles
+   X-Recon - Component Styles
    ============================================ */
 
 /* === Layout === */
@@ -417,16 +417,3 @@
 }
 
 /* === Responsive === */
-@media (max-width: 768px) {
-    .app-container {
-        grid-template-columns: 1fr;
-    }
-
-    .sidebar {
-        display: none;
-    }
-
-    .stats-grid {
-        grid-template-columns: 1fr;
-    }
-}

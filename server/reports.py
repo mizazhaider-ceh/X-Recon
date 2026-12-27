@@ -50,5 +50,6 @@ class ReportStore:
         for name in names:
             match = _WITH_TARGET.fullmatch(name)
             if match and not name.startswith(("cve_", "wordlist_")):
-                targets.add(re.sub(r"^https?_+", "", match[1]))
+                # Older versions put http:// and the port in the name of directory reports
+                targets.add(re.sub(r"^https?_+|_\d{1,5}$", "", match[1]))
         return {"reports": len(names), "targets": len(targets)}

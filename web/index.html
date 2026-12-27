@@ -2,31 +2,22 @@
 <html lang="en">
 
 <head>
+    <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>X-Recon v3.0 // Command Center</title>
-
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Orbitron:wght@400;700;900&display=swap"
-        rel="stylesheet">
+    <title>X-Recon // Command Center</title>
 
     <!-- Styles - Modular CSS -->
     <link rel="stylesheet" href="/static/css/main.css">
-
-    <!-- Marked.js for markdown rendering -->
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 </head>
 
 <body>
     <div class="app-container">
         <!-- Sidebar Navigation -->
-        <nav class="sidebar">
+        <nav class="sidebar" aria-label="Pages">
             <div class="logo">
                 <h1>X-RECON</h1>
-                <div class="logo-version">v3.0 WEB</div>
+                <div class="logo-version" id="version">WEB</div>
             </div>
 
             <ul class="nav-links">
@@ -62,9 +53,9 @@
                 </li>
             </ul>
 
-            <div class="status-indicator">
+            <div class="status-indicator" role="status">
                 <span class="status-dot"></span>
-                <span>System Offline</span>
+                <span id="connection-text">Connecting...</span>
             </div>
         </nav>
 

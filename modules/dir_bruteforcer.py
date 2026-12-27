@@ -233,7 +233,7 @@ def print_and_save(base, result):
     path = save_report("dirscan", base, "Directory Scan Report", "📁", [
         Section("Paths", ["Status", "Path", "Sends you to"], rows,
                 note="401, 403 and 405 mean that something is there, but not open to you.")],
-        facts=[f"Found: {len(result.found)}", f"Hidden: {result.hidden}"], accent="green")
+        facts=[f"Found: {len(result.found)}", f"Hidden: {result.hidden}"], accent="green", host=urlsplit(base).hostname or "")
     print(f"\n{Fore.CYAN}[+] Report saved to: {path}")
 
 

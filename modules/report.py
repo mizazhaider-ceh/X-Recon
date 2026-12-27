@@ -51,9 +51,9 @@ def new_file(kind: str, target: str, extension: str, folder: Path | None = None)
 
 
 def save_report(kind: str, target: str, title: str, icon: str, sections: list[Section], facts=(), accent: str = "cyan",
-                folder: Path | None = None) -> str:
-    """Write a report and return its path."""
-    path = new_file(kind, target, "html", folder)
+                folder: Path | None = None, host: str = "") -> str:
+    """Write a report and return its path. The file is named after `host`, or else after the target."""
+    path = new_file(kind, host or target, "html", folder)
     with open(path, "x", encoding="utf-8") as file:
         file.write(render(title, icon, target, sections, facts, accent))
     return str(path)

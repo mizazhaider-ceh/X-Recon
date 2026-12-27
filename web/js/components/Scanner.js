@@ -1,144 +1,77 @@
-/**
- * X-Recon v3.0 - Scanner Component
- * Scan configuration and execution
- */
+/** Choose a target and the modules to run. */
 
-import { appState } from '../state.js';
+import { api } from '../api.js';
+import { scanClient } from '../scanClient.js';
+import { el, toast } from '../ui.js';
 
 export class Scanner {
-    async render(container) {
-        container.innerHTML = `
-            <div class="page-header">
-                <h2 class="page-title">START SCAN</h2>
-            </div>
-            
-            <div class="card">
-                <h3 style="margin-bottom: var(--space-lg);">New Scan Objective</h3>
-                
-                <div class="form-group">
-                    <label class="form-label">Target Domain / IP</label>
-                    <input 
-                        type="text" 
-                        id="scan-target" 
-                        class="form-input" 
-                        placeholder="e.g. scanme.nmap.org"
-                        autocomplete="off"
-                    >
-                </div>
-                
-                <div class="form-group">
-                    <label class="form-label">Select Attack Vectors</label>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem;">
-                        ${this.renderModuleOptions()}
-                    </div>
-                </div>
-                
-                <button class="btn btn-primary" id="btn-launch-scan" style="width: 100%;">
-                    <span style="font-size: 1.2rem;">☠️</span>
-                    INITIATE OFFENSIVE SCAN
-                </button>
-            </div>
-        `;
+    constructor() {
+        this.target = '';
+        this.software = '';
+        this.cards = [];
+    }
 
-        // Event listener
-        document.getElementById('btn-launch-scan').addEventListener('click', () => {
-            this.launchScan();
+    render(container) {
+        this.targetField = el('input', {
+            type: 'text', id: 'scan-target', class: 'form-input', placeholder: 'e.g. scanme.nmap.org', autocomplete: 'off', spellcheck: 'false',
+            'aria-describedby': 'target-hint', value: this.target, oninput: event => { this.target = event.target.value; },
+            onkeydown: event => { if (event.key === 'Enter') this.launch(); },
         });
+        this.softwareField = el('input', {
+            type: 'text', id: 'scan-software', class: 'form-input', placeholder: 'e.g. openssh 7.2, nginx 1.18', autocomplete: 'off', spellcheck: 'false',
+            value: this.software, oninput: event => { this.software = event.target.value; },
+        });
+        this.softwareGroup = el('div', { class: 'form-group', id: 'software-group', hidden: true },
+            el('label', { class: 'form-label', for: 'scan-software' }, 'Software to look up'), this.softwareField,
+            el('p', { class: 'hint' }, 'The CVE lookup searches these names. It does not read the results of other modules.'));
+        this.grid = el('div', { class: 'module-grid', role: 'group', 'aria-label': 'Modules', onchange: () => this.showSoftware() });
+
+        container.append(
+            el('div', { class: 'page-header' }, el('h2', { class: 'page-title' }, 'START SCAN')),
+            el('div', { class: 'card' },
+                el('h3', { style: 'margin-bottom: var(--space-lg)' }, 'New Scan'),
+                el('p', { class: 'notice' }, 'X-Recon does not know the rules of a bug bounty programme. Read them before you scan. The '
+                    + 'directory finder keeps to the speed on the Settings page, but the port scan opens many connections at once.'),
+                el('div', { class: 'form-group' },
+                    el('label', { class: 'form-label', for: 'scan-target' }, 'Target domain or IP address'), this.targetField,
+                    el('p', { class: 'hint', id: 'target-hint' }, 'A port or https:// is only used by the directory finder.')),
+                el('div', { class: 'form-group' }, el('div', { class: 'form-label' }, 'Modules'), this.grid),
+                this.softwareGroup,
+                el('button', { class: 'btn btn-primary wide', id: 'btn-launch-scan', type: 'button', onclick: () => this.launch() }, '☠️ Start scan')));
+        this.load();
     }
 
-    renderModuleOptions() {
-        const modules = [
-            { id: 'port_scanner.py', icon: '🚀', name: 'Fast Port Scan', desc: 'Async TCP connect scan (Top 100)', checked: true },
-            { id: 'service_detector.py', icon: '🔍', name: 'Service Detect', desc: 'Fingerprint versions & banners', checked: true },
-            { id: 'subdomain_scanner.py', icon: '🌐', name: 'Subdomain Enum', desc: 'Passive & active sub-domain discovery' },
-            { id: 'dir_bruteforcer.py', icon: '📂', name: 'Dir Bruteforce', desc: 'Fuzz common web paths' },
-            { id: 'email_harvester.py', icon: '📧', name: 'Email Harvester', desc: 'OSINT for public email addresses' },
-            { id: 'cve_lookup.py', icon: '🛡️', name: 'CVE Lookup', desc: 'Check found services for vulns' },
-            { id: 'dns_scanner.py', icon: '🧠', name: 'Whois & DNS', desc: 'Deep domain intelligence' },
-            { id: 'nmap_scanner.py', icon: '🕸️', name: 'Nmap Deep Scan', desc: 'Full OS detection (Slow)' }
-        ];
-
-        return modules.map(mod => `
-            <label style="
-                background: rgba(255, 255, 255, 0.02);
-                border: 1px solid var(--border-subtle);
-                padding: 1rem;
-                border-radius: var(--radius-md);
-                cursor: pointer;
-                transition: all var(--transition-base);
-                display: block;
-            " class="module-option">
-                <input 
-                    type="checkbox" 
-                    class="module-checkbox"
-                    value="${mod.id}" 
-                    ${mod.checked ? 'checked' : ''}
-                    style="margin-right: 0.5rem;"
-                >
-                <div>
-                    <div style="font-weight: 600; margin-bottom: 0.25rem;">
-                        ${mod.icon} ${mod.name}
-                    </div>
-                    <div style="font-size: 0.8rem; color: var(--text-muted);">
-                        ${mod.desc}
-                    </div>
-                </div>
-            </label>
-        `).join('');
-    }
-
-    launchScan() {
-        const target = document.getElementById('scan-target').value.trim();
-        const selectedModules = Array.from(
-            document.querySelectorAll('.module-checkbox:checked')
-        ).map(cb => cb.value);
-
-        if (!target) {
-            this.showToast('Please enter a target', 'error');
+    async load() {
+        try {
+            this.cards = await api.getModules();
+        } catch (error) {
+            toast(error.message, 'error');
             return;
         }
-
-        if (selectedModules.length === 0) {
-            this.showToast('Please select at least one module', 'error');
-            return;
-        }
-
-        // Save scan configuration to state
-        appState.setState('pendingScan', {
-            target,
-            modules: selectedModules,
-            timestamp: Date.now()
-        });
-
-        // Navigate to Dashboard
-        window.location.hash = '#dashboard';
-
-        this.showToast('Launching scan in Dashboard terminal...', 'success');
+        this.grid.replaceChildren(...this.cards.map(card => el('label', { class: `module-option ${card.available ? '' : 'unavailable'}` },
+            el('input', { type: 'checkbox', class: 'module-checkbox', value: card.id, checked: card.selected && card.available, disabled: !card.available }),
+            el('span', { class: 'module-name' }, `${card.icon} ${card.name}`),
+            el('span', { class: 'module-desc' }, card.description),
+            card.missing && el('span', { class: 'module-missing' }, card.missing))));
+        this.showSoftware();
     }
 
-    showToast(message, type = 'info') {
-        const toast = document.createElement('div');
-        toast.className = `toast ${type}`;
-        toast.textContent = message;
-        toast.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            background: var(--bg-panel-solid);
-            border: 1px solid var(--border-medium);
-            border-left: 4px solid var(--color-${type === 'error' ? 'red' : type === 'success' ? 'green' : 'cyan'});
-            padding: 1rem 1.5rem;
-            border-radius: var(--radius-md);
-            box-shadow: var(--shadow-lg);
-            z-index: 1000;
-            animation: slideIn 0.3s ease;
-        `;
-
-        document.body.appendChild(toast);
-        setTimeout(() => toast.remove(), 3000);
+    chosen() {
+        const names = new Set([...this.grid.querySelectorAll('.module-checkbox:checked')].map(box => box.value));
+        return this.cards.filter(card => names.has(card.id));
     }
 
-    destroy() {
-        // Cleanup if needed
+    showSoftware() {
+        this.softwareGroup.hidden = !this.chosen().some(card => card.input === 'software');
+    }
+
+    launch() {
+        const cards = this.chosen();
+        const target = this.targetField.value.trim();
+        const software = this.softwareGroup.hidden ? '' : this.softwareField.value.trim();
+        if (!cards.length) toast('Choose at least one module', 'error');
+        else if (!target && cards.some(card => card.input !== 'software')) toast('Enter a target first', 'error');
+        else if (!software && cards.some(card => card.input === 'software')) toast('Enter the software to look up', 'error');
+        else scanClient.start({ target, modules: cards.map(card => card.id), software });
     }
 }

@@ -237,6 +237,14 @@ def test_a_real_run_saves_one_report(website, tmp_path):
     assert "Nothing found" in result.stdout
 
 
+def test_all_reports_of_one_host_carry_its_plain_name(tmp_path, monkeypatch):
+    monkeypatch.setenv("XRECON_RESULTS_DIR", str(tmp_path))
+    dir_bruteforcer.print_and_save("https://shop.example:8443", dir_bruteforcer.ScanResult([dir_bruteforcer.Page("admin", 200, 5)]))
+    port_scanner.print_and_save("shop.example", "10.0.0.1", [(80, "")])
+    names = sorted(path.name.split("_2")[0] for path in tmp_path.iterdir())
+    assert names == ["dirscan_shop.example", "portscan_shop.example"]
+
+
 def test_nmap_arguments():
     assert nmap_scanner.MODES["fast"].arguments == "-F"
     assert set(nmap_scanner.MODES) == {"fast", "intense", "udp", "vuln"}

@@ -1,10 +1,11 @@
 /* 
- * X-Recon v3.0 - Main CSS Entry Point
+ * X-Recon - Main CSS Entry Point
  * Imports all modular CSS files in correct order
  * Created by Muhammad Izaz Haider
  */
 
-/* 1. Variables & Themes */
+/* 1. Fonts, Variables & Themes */
+@import url('./fonts.css');
 @import url('./variables.css');
 @import url('./themes.css');
 
@@ -23,6 +24,7 @@
 /* 5. Page-Specific Styles */
 @import url('./dashboard.css');
 @import url('./terminal.css');
+@import url('./scan.css');
 @import url('./reports.css');
 @import url('./ai-chat.css');
 

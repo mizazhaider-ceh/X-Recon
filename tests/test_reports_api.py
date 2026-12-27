@@ -55,9 +55,10 @@ def test_a_report_cannot_run_scripts_or_be_framed(dashboard, folder):
 
 def test_counts_are_real(dashboard, folder):
     for name in ("subdomains_tesla.example_20260204_003726.html", "portscan_tesla.example_20260204_003727_ab12cd.html",
-                 "dirscan_http_shop.example_20260204_003728.html", "cve_report_20260204_003729.html", "notes.txt"):
+                 "dirscan_http_shop.example_20260204_003728.html", "cve_report_20260204_003729.html", "notes.txt",
+                 "dirscan_https___shop.example_8443_20260204_003728_ab12cd.html"):
         (folder / name).write_text("x")
     stats = json.loads(dashboard.request("GET", "/api/stats")[2])
-    assert stats["reports"] == 5 and stats["targets"] == 2
+    assert stats["reports"] == 6 and stats["targets"] == 2
     assert "vulns" not in stats
     assert stats["ai"]["state"] == "no_provider"

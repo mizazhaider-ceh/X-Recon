@@ -1,102 +1,95 @@
-/**
- * X-Recon v3.0 - Settings Component
- * Application configuration and theme management
- */
+/** Settings: AI provider, scan limits and colours. Keys are never shown here. */
 
-import { appState } from '../state.js';
+import { api } from '../api.js';
+import { THEMES, currentTheme, saveTheme } from '../theme.js';
+import { el, toast } from '../ui.js';
 
 export class Settings {
     async render(container) {
-        const currentTheme = appState.getState('theme');
-
-        container.innerHTML = `
-            <div class="page-header">
-                <h2 class="page-title">SETTINGS</h2>
-            </div>
-            
-            <div class="card">
-                <h3 style="margin-bottom: var(--space-lg);">System Configuration</h3>
-                
-                <div class="form-group">
-                    <label class="form-label">AI Model</label>
-                    <select id="setting-model" class="form-select">
-                        <option>Cerebras Llama-3.3-70b (Fastest)</option>
-                        <option disabled>OpenAI GPT-4 (Coming Soon)</option>
-                    </select>
-                </div>
-                
-                <div class="form-group">
-                    <label class="form-label">Theme</label>
-                    <select id="setting-theme" class="form-select">
-                        <option value="cyberpunk" ${currentTheme === 'cyberpunk' ? 'selected' : ''}>
-                            Cyberpunk Neon (Default)
-                        </option>
-                        <option value="dark" ${currentTheme === 'dark' ? 'selected' : ''}>
-                            Stealth Dark
-                        </option>
-                        <option value="green" ${currentTheme === 'green' ? 'selected' : ''}>
-                            Matrix Green
-                        </option>
-                    </select>
-                </div>
-                
-                <div style="padding: 1rem; border-top: 1px solid var(--border-subtle); margin-top: 2rem; color: var(--text-muted); text-align: center;">
-                    X-Recon v3.0 // Licensed to OPERATOR
-                </div>
-            </div>
-        `;
-
-        // Event listeners
-        document.getElementById('setting-theme').addEventListener('change', (e) => {
-            this.changeTheme(e.target.value);
-        });
-
-        document.getElementById('setting-model').addEventListener('change', (e) => {
-            localStorage.setItem('xrecon_model', e.target.value);
-            this.showToast('AI Model preference saved', 'success');
-        });
-    }
-
-    changeTheme(theme) {
-        // Remove all theme classes
-        document.body.classList.remove('theme-green', 'theme-dark');
-
-        // Apply new theme
-        if (theme === 'green') {
-            document.body.classList.add('theme-green');
-        } else if (theme === 'dark') {
-            document.body.classList.add('theme-dark');
+        container.append(el('div', { class: 'page-header' }, el('h2', { class: 'page-title' }, 'SETTINGS')));
+        let settings;
+        try {
+            settings = await api.getSettings();
+        } catch (error) {
+            container.append(el('p', { class: 'empty-note' }, error.message));
+            return;
         }
+        this.providers = settings.providers;
 
-        // Save to state and localStorage
-        appState.setState('theme', theme);
-        localStorage.setItem('xrecon_theme', theme);
+        this.provider = el('select', { id: 'setting-provider', class: 'form-select', onchange: () => this.providerChanged() },
+            el('option', { value: '' }, 'Off'), this.providers.map(provider => el('option', { value: provider.id }, provider.name)));
+        this.provider.value = settings.provider;
+        this.note = el('p', { class: 'hint', id: 'provider-note' });
+        this.model = el('input', {
+            type: 'text', id: 'setting-model', class: 'form-input', list: 'model-names', autocomplete: 'off', spellcheck: 'false',
+            placeholder: 'Load the list, or type a name', value: settings.model,
+        });
+        this.names = el('datalist', { id: 'model-names' });
+        this.loadButton = el('button', { class: 'btn btn-secondary', id: 'btn-load-models', type: 'button', onclick: () => this.loadModels() }, 'Load models');
+        const number = (id, label, value, max, hint) => el('div', { class: 'form-group' }, el('label', { class: 'form-label', for: id }, label),
+            el('input', { type: 'number', id, class: 'form-input', min: '1', max: String(max), step: '1', value }), el('p', { class: 'hint' }, hint));
 
-        this.showToast(`Theme changed to ${theme}`, 'success');
+        container.append(
+            el('div', { class: 'card settings-block' },
+                el('h3', {}, 'AI assistant'),
+                el('div', { class: 'form-group' }, el('label', { class: 'form-label', for: 'setting-provider' }, 'Provider'), this.provider, this.note),
+                el('div', { class: 'form-group' }, el('label', { class: 'form-label', for: 'setting-model' }, 'Model'),
+                    el('div', { class: 'settings-row' }, this.model, this.loadButton), this.names)),
+            el('div', { class: 'card settings-block' },
+                el('h3', {}, 'Scans'),
+                el('div', { class: 'settings-numbers' },
+                    number('setting-rate', 'Directory finder: requests a second', settings.directory_rate, 100, 'Follow the limit of the programme. 1 to 100.'),
+                    number('setting-minutes', 'Time limit for each module, in minutes', settings.module_minutes, 240, '1 to 240.'))),
+            el('button', { class: 'btn btn-primary settings-save', id: 'btn-save-settings', type: 'button', onclick: () => this.save() }, 'Save settings'),
+            el('div', { class: 'card settings-block' },
+                el('h3', {}, 'Colours'),
+                el('label', { class: 'form-label', for: 'setting-theme' }, 'Theme'),
+                el('select', { id: 'setting-theme', class: 'form-select', onchange: event => saveTheme(event.target.value) },
+                    Object.entries(THEMES).map(([id, name]) => el('option', { value: id, selected: id === currentTheme() }, name)))));
+        this.showNote();
     }
 
-    showToast(message, type = 'info') {
-        const toast = document.createElement('div');
-        toast.className = `toast ${type}`;
-        toast.textContent = message;
-        toast.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            background: var(--bg-panel-solid);
-            border: 1px solid var(--border-medium);
-            border-left: 4px solid var(--color-${type === 'error' ? 'red' : type === 'success' ? 'green' : 'cyan'});
-            padding: 1rem 1.5rem;
-            border-radius: var(--radius-md);
-            box-shadow: var(--shadow-lg);
-            z-index: 1000;
-        `;
-
-        document.body.appendChild(toast);
-        setTimeout(() => toast.remove(), 3000);
+    providerChanged() {
+        this.model.value = '';
+        this.names.replaceChildren();
+        this.showNote();
     }
 
-    destroy() {
-        // Cleanup if needed
+    showNote() {
+        const provider = this.providers.find(item => item.id === this.provider.value);
+        const parts = provider ? [provider.note] : ['Choose who answers in the AI chat.'];
+        if (provider?.key_set) parts.push('Key set.');
+        else if (provider && !provider.ready) parts.push(`Not set up yet. Run python setup_ai.py in the terminal, or add ${provider.key_name} to the .env file.`);
+        this.note.textContent = parts.join(' ');
+        this.loadButton.disabled = !provider;
+    }
+
+    async loadModels() {
+        this.loadButton.disabled = true;
+        try {
+            const { models, problem } = await api.getModels(this.provider.value);
+            this.names.replaceChildren(...models.map(name => el('option', { value: name })));
+            if (problem) toast(problem, 'error');
+            else {
+                toast(`${models.length} model(s). Click the Model field to choose one.`, 'success');
+                this.model.focus();
+            }
+        } catch (error) {
+            toast(error.message, 'error');
+        }
+        this.loadButton.disabled = false;
+    }
+
+    async save() {
+        try {
+            await api.saveSettings({
+                provider: this.provider.value, model: this.model.value.trim(),
+                directory_rate: document.getElementById('setting-rate').valueAsNumber,
+                module_minutes: document.getElementById('setting-minutes').valueAsNumber,
+            });
+            toast('Settings saved', 'success');
+        } catch (error) {
+            toast(error.message, 'error');
+        }
     }
 }
